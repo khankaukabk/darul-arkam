@@ -6,7 +6,6 @@ import {
   BookOpen,
   Building2,
   Camera,
-  CheckCircle2,
   Clock,
   Download,
   Droplets,
@@ -16,6 +15,7 @@ import {
   Lock,
   MapPin,
   Phone,
+  PhoneCall,
   PlusCircle,
   Printer,
   Receipt,
@@ -48,8 +48,9 @@ type ActiveTab = 'overview' | 'admissions' | 'accounting';
 const STAFF_PIN = '2001';
 
 export default function DarulArkamPortal() {
-  const [lang, setLang] = useState<Language>('bn'); // Default to bilingual/Bengali-first warmth like banner
+  const [lang, setLang] = useState<Language>('bn');
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [showCallSheet, setShowCallSheet] = useState(false);
 
   const [applications, setApplications] = useState<StudentApplication[]>(INITIAL_APPLICATIONS);
   const [ledger, setLedger] = useState<LedgerEntry[]>(INITIAL_LEDGER);
@@ -101,6 +102,13 @@ export default function DarulArkamPortal() {
     if (!hydrated) return;
     localStorage.setItem('dam_ledger_v1', JSON.stringify(ledger));
   }, [ledger, hydrated]);
+
+  function switchTab(tab: ActiveTab) {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
 
   const financials = useMemo(() => {
     const totalIncome = ledger
@@ -162,6 +170,9 @@ export default function DarulArkamPortal() {
     setGuardianName('');
     setPhone('');
     setAddress('');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   function handleUnlockStaff(e: React.FormEvent) {
@@ -229,21 +240,21 @@ export default function DarulArkamPortal() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col pb-20 lg:pb-0">
       {/* Ornate Bismillah Top Ribbon */}
-      <div className="bg-[#02261A] text-amber-300 border-b border-amber-500/30 py-2 px-4 no-print">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-          <div className="flex items-center gap-2 font-bengali font-semibold tracking-wide">
-            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            <span>{MADRASHA_INFO.bismillah}</span>
+      <div className="bg-[#02261A] text-amber-300 border-b border-amber-500/30 py-2 px-3.5 sm:px-4 no-print sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs sm:text-sm">
+          <div className="flex items-center gap-1.5 font-bengali font-semibold tracking-wide truncate">
+            <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="truncate">{MADRASHA_INFO.bismillah}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden md:inline text-emerald-200/90 text-xs">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="hidden md:inline text-emerald-200/90 text-xs font-bengali">
               স্থাপিত: ২০০১ ইং • সাফল্যের ২৬ বছর পেরিয়ে
             </span>
             <button
               onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-              className="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 text-[#02261A] px-3.5 py-1 rounded-full text-xs font-bold shadow-sm transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-amber-400 active:bg-amber-500 hover:bg-amber-300 text-[#02261A] px-3 py-1.5 rounded-full text-xs font-extrabold shadow-xs transition cursor-pointer"
             >
               <Globe className="w-3.5 h-3.5" />
               {lang === 'bn' ? 'English' : 'বাংলা'}
@@ -253,40 +264,42 @@ export default function DarulArkamPortal() {
       </div>
 
       {/* Rich Islamic Geometric Masthead */}
-      <header className="islamic-hero-pattern text-white border-b-4 border-amber-400 shadow-xl no-print">
-        <div className="max-w-7xl mx-auto px-4 py-7 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            {/* Crest + Title */}
-            <div className="flex items-start sm:items-center gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 p-1 shadow-lg shrink-0">
+      <header className="islamic-hero-pattern text-white border-b-4 border-amber-400 shadow-lg no-print">
+        <div className="max-w-7xl mx-auto px-4 py-4 sm:py-6 sm:px-6 lg:px-8">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            {/* Crest + Title (Compact & crisp on phones) */}
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-amber-600 p-0.5 sm:p-1 shadow-lg shrink-0">
                 <div className="w-full h-full rounded-full bg-[#043927] flex flex-col items-center justify-center text-center border border-amber-300/60">
-                  <BookOpen className="w-6 h-6 sm:w-7 sm:h-7 text-amber-300" />
-                  <span className="text-[9px] sm:text-[10px] font-bold text-amber-200 mt-0.5">
+                  <BookOpen className="w-5 h-5 sm:w-7 sm:h-7 text-amber-300" />
+                  <span className="text-[8px] sm:text-[10px] font-extrabold text-amber-200 mt-0.5">
                     EST. 2001
                   </span>
                 </div>
               </div>
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                  <span className="bg-gradient-to-r from-red-700 to-rose-600 text-white text-xs font-bold px-3 py-0.5 rounded-full border border-amber-300/60 shadow-sm font-bengali">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span className="bg-gradient-to-r from-red-700 to-rose-600 text-white text-[11px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full border border-amber-300/60 shadow-xs font-bengali">
                     ভর্তি চলছে • Admissions Open
                   </span>
-                  <span className="bg-emerald-900/90 text-amber-300 text-xs font-semibold px-3 py-0.5 rounded-full border border-emerald-700">
-                    26+ Years of Success
+                  <span className="hidden xs:inline-block bg-emerald-900/90 text-amber-300 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border border-emerald-700">
+                    26+ Yrs
                   </span>
                 </div>
-                <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-amber-300 drop-shadow-sm font-bengali">
+                <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-amber-300 drop-shadow-xs font-bengali leading-tight">
                   {lang === 'bn' ? MADRASHA_INFO.nameBn : MADRASHA_INFO.nameEn}
                 </h1>
-                <p className="text-xs sm:text-base text-emerald-100 mt-1 flex items-center gap-1.5 font-bengali">
-                  <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
-                  {lang === 'bn' ? MADRASHA_INFO.addressBn : MADRASHA_INFO.addressEn}
+                <p className="text-xs sm:text-sm text-emerald-100 mt-0.5 flex items-start sm:items-center gap-1 font-bengali leading-snug">
+                  <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" />
+                  <span>
+                    {lang === 'bn' ? MADRASHA_INFO.addressBn : MADRASHA_INFO.addressEn}
+                  </span>
                 </p>
               </div>
             </div>
 
-            {/* Ornate Navigation Tabs */}
-            <nav className="flex flex-wrap gap-2.5">
+            {/* Desktop Navigation Tabs (Hidden on mobile because mobile uses Bottom App Bar) */}
+            <nav className="hidden lg:flex flex-wrap gap-2.5">
               {[
                 {
                   id: 'overview' as const,
@@ -312,7 +325,7 @@ export default function DarulArkamPortal() {
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => switchTab(tab.id)}
                     className={`px-4 py-3 rounded-xl text-sm font-bold transition flex items-center gap-2 cursor-pointer ${
                       active
                         ? 'bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 text-[#02261A] shadow-lg scale-[1.02]'
@@ -332,21 +345,21 @@ export default function DarulArkamPortal() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-9">
         {/* ================= TAB 1: SHOWCASE ================= */}
         {activeTab === 'overview' && (
-          <div className="space-y-12">
+          <div className="space-y-8 sm:space-y-12">
             {/* Banner Spotlight Hero Card */}
-            <section className="islamic-hero-pattern rounded-3xl p-6 sm:p-10 text-white gold-ring grid lg:grid-cols-12 gap-8 items-center relative overflow-hidden">
-              <div className="lg:col-span-7 space-y-5">
-                <div className="inline-flex items-center gap-2 bg-red-700/95 border border-amber-300/70 px-4 py-1.5 rounded-full shadow-md">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-300 animate-pulse" />
+            <section className="islamic-hero-pattern rounded-2xl sm:rounded-3xl p-5 sm:p-10 text-white gold-ring grid lg:grid-cols-12 gap-6 sm:gap-8 items-center">
+              <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+                <div className="inline-flex items-center gap-2 bg-red-700/95 border border-amber-300/70 px-3.5 py-1.5 rounded-full shadow-md">
+                  <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse shrink-0" />
                   <span className="text-xs sm:text-sm font-bold tracking-wide font-bengali">
                     নার্সারি থেকে ৫ম শ্রেণি ও হেফজখানা (আবাসিক / অনাবাসিক)
                   </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-4xl font-extrabold leading-snug text-white font-bengali">
+                <h2 className="text-xl sm:text-4xl font-extrabold leading-snug text-white font-bengali">
                   {lang === 'bn'
                     ? 'নিজস্ব একাডেমিক ভবনে নূরানী ও বাংলাদেশ মাদ্রাসা শিক্ষা বোর্ড কারিকুলামে পাঠদান'
                     : 'Dual-Board Islamic & General Education in Our Own Secured Academic Building'}
@@ -354,67 +367,69 @@ export default function DarulArkamPortal() {
 
                 <p className="text-emerald-100/95 text-sm sm:text-base leading-relaxed font-bengali">
                   {lang === 'bn'
-                    ? 'নার্সারি থেকে তৃতীয় শ্রেণি পর্যন্ত নূরানী বোর্ড কারিকুলামের অন্তর্ভুক্ত এবং চতুর্থ ও পঞ্চম শ্রেণি বাংলাদেশ মাদ্রাসা শিক্ষা বোর্ড কারিকুলামের অন্তর্ভুক্ত। মাদ্রাসা শিক্ষা বোর্ড বৃত্তি ও আন-নাবিল বৃত্তি পরীক্ষার বিশেষ ব্যবস্থা রয়েছে।'
-                    : 'Nursery to Class 3 follows the Noorani Board curriculum, and Class 4 to Class 5 follows the Bangladesh Madrasah Education Board curriculum—with dedicated preparation for Madrasah Board & An-Nabil Scholarship exams.'}
+                    ? 'নার্সারি থেকে তৃতীয় শ্রেণি পর্যন্ত নূরানী বোর্ড কারিকুলাম এবং চতুর্থ ও পঞ্চম শ্রেণি বাংলাদেশ মাদ্রাসা শিক্ষা বোর্ড কারিকুলামের অন্তর্ভুক্ত। মাদ্রাসা শিক্ষা বোর্ড বৃত্তি ও আন-নাবিল বৃত্তি পরীক্ষার ব্যবস্থা আছে।'
+                    : 'Nursery to Class 3 follows the Noorani Board curriculum, and Class 4 to Class 5 follows the Bangladesh Madrasah Education Board curriculum—with dedicated coaching for Board & An-Nabil Scholarship exams.'}
                 </p>
 
-                {/* Highlight Badges from Poster */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
-                  <div className="bg-white/10 backdrop-blur-sm border border-amber-300/30 rounded-xl p-3">
-                    <Camera className="w-5 h-5 text-amber-300 mb-1" />
-                    <p className="text-xs font-bold text-amber-200 font-bengali">
-                      সি.সি. ক্যামেরা নিরাপত্তা
-                    </p>
-                    <p className="text-[11px] text-emerald-100">24/7 CCTV Monitored</p>
-                  </div>
-                  <div className="bg-white/10 backdrop-blur-sm border border-amber-300/30 rounded-xl p-3">
-                    <Droplets className="w-5 h-5 text-sky-300 mb-1" />
-                    <p className="text-xs font-bold text-amber-200 font-bengali">
-                      প্রতি ক্লাসে বিশুদ্ধ পানি
-                    </p>
-                    <p className="text-[11px] text-emerald-100">RO Purified Water</p>
-                  </div>
-                  <div className="bg-white/10 backdrop-blur-sm border border-amber-300/30 rounded-xl p-3 col-span-2 sm:col-span-1">
-                    <Zap className="w-5 h-5 text-amber-300 mb-1" />
-                    <p className="text-xs font-bold text-amber-200 font-bengali">
-                      সার্বক্ষণিক বিদ্যুৎ ব্যবস্থা
-                    </p>
-                    <p className="text-[11px] text-emerald-100">24/7 Power Backup</p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-3 pt-2">
+                {/* Primary Mobile CTA Buttons (Full-width stack on phone) */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-1">
                   <button
-                    onClick={() => setActiveTab('admissions')}
-                    className="bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-[#02261A] font-extrabold px-7 py-3.5 rounded-xl shadow-lg transition cursor-pointer font-bengali"
+                    onClick={() => switchTab('admissions')}
+                    className="w-full sm:w-auto justify-center bg-gradient-to-r from-amber-300 via-amber-400 to-amber-500 active:scale-[0.99] text-[#02261A] font-extrabold px-6 py-3.5 rounded-xl shadow-lg transition cursor-pointer font-bengali text-base flex items-center gap-2"
                   >
-                    {lang === 'bn' ? 'অনলাইনে ভর্তির আবেদন করুন →' : 'Start Parent Sign-Up →'}
+                    <UserPlus className="w-5 h-5" />
+                    {lang === 'bn' ? 'অনলাইনে ভর্তির আবেদন করুন' : 'Apply for Admission Online'}
                   </button>
                   <a
                     href="tel:01816802292"
-                    className="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold px-6 py-3.5 rounded-xl transition inline-flex items-center gap-2"
+                    className="w-full sm:w-auto justify-center bg-white/12 active:bg-white/25 border border-white/25 text-white font-bold px-6 py-3.5 rounded-xl transition inline-flex items-center gap-2 text-base"
                   >
                     <Phone className="w-4 h-4 text-amber-300" />
                     01816-802292
                   </a>
                 </div>
+
+                {/* Highlight Badges from Poster */}
+                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                  <div className="bg-white/10 border border-amber-300/30 rounded-xl p-2.5 sm:p-3 text-center sm:text-left">
+                    <Camera className="w-5 h-5 text-amber-300 mx-auto sm:mx-0 mb-1" />
+                    <p className="text-[11px] sm:text-xs font-bold text-amber-200 font-bengali leading-tight">
+                      সি.সি. ক্যামেরা
+                    </p>
+                    <p className="text-[10px] text-emerald-100 hidden sm:block">24/7 CCTV</p>
+                  </div>
+                  <div className="bg-white/10 border border-amber-300/30 rounded-xl p-2.5 sm:p-3 text-center sm:text-left">
+                    <Droplets className="w-5 h-5 text-sky-300 mx-auto sm:mx-0 mb-1" />
+                    <p className="text-[11px] sm:text-xs font-bold text-amber-200 font-bengali leading-tight">
+                      বিশুদ্ধ পানি
+                    </p>
+                    <p className="text-[10px] text-emerald-100 hidden sm:block">RO Purified</p>
+                  </div>
+                  <div className="bg-white/10 border border-amber-300/30 rounded-xl p-2.5 sm:p-3 text-center sm:text-left">
+                    <Zap className="w-5 h-5 text-amber-300 mx-auto sm:mx-0 mb-1" />
+                    <p className="text-[11px] sm:text-xs font-bold text-amber-200 font-bengali leading-tight">
+                      সার্বক্ষণিক বিদ্যুৎ
+                    </p>
+                    <p className="text-[10px] text-emerald-100 hidden sm:block">24/7 Power</p>
+                  </div>
+                </div>
               </div>
 
-              {/* Right Column: Poster-Style Department Stack + Official Directory */}
-              <div className="lg:col-span-5 bg-[#FAF8F2] text-slate-900 rounded-2xl p-5 sm:p-6 shadow-2xl border-2 border-amber-400 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              {/* Right Column: Poster-Style Department Stack + Tap-to-Call Directory */}
+              <div className="lg:col-span-5 bg-[#FAF8F2] text-slate-900 rounded-2xl p-4 sm:p-6 shadow-2xl border-2 border-amber-400 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2.5">
                   <div>
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-700">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-700">
                       Academic Wings
                     </span>
-                    <h3 className="text-lg font-extrabold text-[#043927] font-bengali">
+                    <h3 className="text-base sm:text-lg font-extrabold text-[#043927] font-bengali">
                       আমাদের বিভাগসমূহ
                     </h3>
                   </div>
-                  <Award className="w-7 h-7 text-amber-600" />
+                  <Award className="w-6 h-6 sm:w-7 sm:h-7 text-amber-600" />
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   {[
                     {
                       bn: 'প্রাক প্রাথমিক স্তর: নার্সারি এবং কে জি',
@@ -435,7 +450,7 @@ export default function DarulArkamPortal() {
                   ].map((item, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border-2 border-red-800/80 bg-white px-4 py-2.5 shadow-xs"
+                      className="rounded-xl border-2 border-red-800/80 bg-white px-3.5 py-2.5 shadow-2xs"
                     >
                       <p className="font-bold text-[#043927] text-sm font-bengali">{item.bn}</p>
                       <p className="text-xs text-slate-600 font-bengali">{item.sub}</p>
@@ -443,21 +458,24 @@ export default function DarulArkamPortal() {
                   ))}
                 </div>
 
-                <div className="bg-[#043927] text-white rounded-xl p-4 space-y-2">
-                  <p className="text-xs font-bold text-amber-300 uppercase tracking-wider">
-                    Direct Hotlines • যোগাযোগ
+                <div className="bg-[#043927] text-white rounded-xl p-3.5 space-y-2">
+                  <p className="text-[11px] font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <PhoneCall className="w-3.5 h-3.5" />
+                    Tap to Call • সরাসরি কল করুন
                   </p>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {MADRASHA_INFO.contacts.map((c) => (
                       <a
                         key={c.phone}
                         href={`tel:${c.phone.replace(/-/g, '')}`}
-                        className="bg-white/10 hover:bg-white/15 rounded-lg p-2 transition block"
+                        className="bg-white/10 active:bg-amber-400 active:text-[#02261A] hover:bg-white/15 rounded-lg p-2.5 transition block"
                       >
                         <span className="block text-amber-200 font-bengali text-[11px]">
                           {lang === 'bn' ? c.roleBn : c.roleEn}
                         </span>
-                        <span className="font-mono font-bold text-white">{c.phone}</span>
+                        <span className="font-mono font-bold text-white text-xs sm:text-sm">
+                          {c.phone}
+                        </span>
                       </a>
                     ))}
                   </div>
@@ -466,57 +484,57 @@ export default function DarulArkamPortal() {
             </section>
 
             {/* Detailed Departments & Illustrative Fee Structure Cards */}
-            <section className="space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <section className="space-y-4 sm:space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                    Curriculum & Fee Schedule
+                    Curriculum & Fee Guide
                   </span>
-                  <h3 className="text-2xl sm:text-3xl font-extrabold text-[#043927] font-bengali">
+                  <h3 className="text-xl sm:text-3xl font-extrabold text-[#043927] font-bengali">
                     {lang === 'bn'
                       ? 'বিভাগভিত্তিক কারিকুলাম ও সম্ভাব্য ফি কাঠামো'
-                      : 'Departments, Curriculum & Illustrative Fee Table'}
+                      : 'Departments, Curriculum & Sample Fee Table'}
                   </h3>
                 </div>
-                <span className="text-xs text-slate-500 italic">
-                  *Fees shown in BDT (৳) are sample placeholders—verify current session rates with office
+                <span className="text-[11px] sm:text-xs text-slate-500 italic">
+                  *Sample BDT (৳) figures—verify current session fees with office
                 </span>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-6">
+              <div className="grid md:grid-cols-2 gap-4 sm:gap-6">
                 {DEPARTMENTS.map((dept) => (
                   <div
                     key={dept.id}
-                    className="bg-white rounded-2xl border border-emerald-900/15 shadow-md hover:shadow-xl transition overflow-hidden flex flex-col justify-between"
+                    className="bg-white rounded-2xl border border-emerald-900/15 shadow-sm overflow-hidden flex flex-col justify-between"
                   >
-                    <div className="bg-gradient-to-r from-[#043927] to-emerald-800 px-6 py-4 text-white flex items-center justify-between">
-                      <h4 className="text-lg font-bold text-amber-300 font-bengali">
+                    <div className="bg-gradient-to-r from-[#043927] to-emerald-800 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-base sm:text-lg font-bold text-amber-300 font-bengali">
                         {lang === 'bn' ? dept.titleBn : dept.titleEn}
                       </h4>
-                      <span className="text-[11px] font-bold bg-white/15 px-2.5 py-1 rounded-full font-bengali">
+                      <span className="text-[11px] font-bold bg-white/15 px-2.5 py-0.5 rounded-full font-bengali">
                         {lang === 'bn' ? dept.shiftBn : dept.shiftEn}
                       </span>
                     </div>
 
-                    <div className="p-6 space-y-4">
-                      <p className="text-sm text-slate-700 font-bengali">
+                    <div className="p-4 sm:p-6 space-y-4">
+                      <p className="text-sm text-slate-700 font-bengali leading-relaxed">
                         {lang === 'bn' ? dept.boardBn : dept.boardEn}
                       </p>
 
-                      <div className="grid grid-cols-2 gap-3 pt-2">
+                      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                         <div className="bg-[#FAF8F2] border border-amber-500/30 rounded-xl p-3">
                           <span className="text-[11px] text-slate-500 block">
-                            Sample Admission Fee
+                            Est. Admission
                           </span>
-                          <strong className="text-lg font-extrabold text-slate-900">
+                          <strong className="text-base sm:text-lg font-extrabold text-slate-900">
                             ৳{dept.sampleAdmissionFee.toLocaleString()}
                           </strong>
                         </div>
                         <div className="bg-emerald-50/70 border border-emerald-600/20 rounded-xl p-3">
                           <span className="text-[11px] text-emerald-800 block">
-                            Sample Monthly Tuition
+                            Est. Monthly
                           </span>
-                          <strong className="text-lg font-extrabold text-[#043927]">
+                          <strong className="text-base sm:text-lg font-extrabold text-[#043927]">
                             ৳{dept.sampleMonthlyFee.toLocaleString()}
                           </strong>
                         </div>
@@ -525,11 +543,13 @@ export default function DarulArkamPortal() {
                       <button
                         onClick={() => {
                           setDepartment(dept.titleEn);
-                          setActiveTab('admissions');
+                          switchTab('admissions');
                         }}
-                        className="w-full py-2.5 rounded-xl bg-emerald-900 hover:bg-[#043927] text-amber-300 font-bold text-xs tracking-wide transition cursor-pointer"
+                        className="w-full py-3 rounded-xl bg-emerald-900 active:bg-emerald-950 hover:bg-[#043927] text-amber-300 font-bold text-xs sm:text-sm tracking-wide transition cursor-pointer font-bengali"
                       >
-                        Select Department for Online Admission →
+                        {lang === 'bn'
+                          ? 'এই বিভাগে ভর্তির আবেদন করুন →'
+                          : 'Apply for This Department →'}
                       </button>
                     </div>
                   </div>
@@ -538,7 +558,7 @@ export default function DarulArkamPortal() {
             </section>
 
             {/* Campus Security & Scholarship Strip */}
-            <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
               {[
                 {
                   icon: Building2,
@@ -549,23 +569,23 @@ export default function DarulArkamPortal() {
                 },
                 {
                   icon: ShieldCheck,
-                  titleBn: 'সার্বক্ষণিক সি.সি. ক্যামেরা পর্যবেক্ষণ',
+                  titleBn: 'সার্বক্ষণিক সি.সি. ক্যামেরা নিরাপত্তা',
                   titleEn: '24/7 CCTV Surveillance',
-                  desc: ' High-definition security cameras monitoring classrooms and entry gates.',
+                  desc: 'Continuous camera monitoring across classrooms, corridors, and gates.',
                   accent: 'bg-amber-50 text-amber-800 border-amber-200',
                 },
                 {
                   icon: Droplets,
                   titleBn: 'বিশুদ্ধ পানি ও সার্বক্ষণিক বিদ্যুৎ',
                   titleEn: 'Pure Water & Power Backup',
-                  desc: 'Multi-stage water filtration in every classroom plus uninterrupted electricity.',
+                  desc: 'Purified drinking water in every classroom plus uninterrupted electricity.',
                   accent: 'bg-sky-50 text-sky-800 border-sky-200',
                 },
                 {
                   icon: Award,
                   titleBn: 'বোর্ড ও আন-নাবিল বৃত্তি পরীক্ষা',
-                  titleEn: 'Scholarship Exam Preparation',
-                  desc: 'Structured coaching for Bangladesh Madrasah Education Board & An-Nabil scholarships.',
+                  titleEn: 'Scholarship Exam Coaching',
+                  desc: 'Preparation for Bangladesh Madrasah Education Board & An-Nabil scholarships.',
                   accent: 'bg-emerald-50 text-emerald-800 border-emerald-200',
                 },
               ].map((card, i) => {
@@ -573,17 +593,19 @@ export default function DarulArkamPortal() {
                 return (
                   <div
                     key={i}
-                    className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-sm space-y-3"
+                    className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/90 shadow-2xs flex sm:block items-start gap-3.5 sm:space-y-3"
                   >
                     <div
-                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${card.accent}`}
+                      className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl border flex items-center justify-center shrink-0 ${card.accent}`}
                     >
-                      <Icon className="w-6 h-6" />
+                      <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
                     </div>
-                    <h4 className="font-bold text-slate-900 text-base font-bengali">
-                      {lang === 'bn' ? card.titleBn : card.titleEn}
-                    </h4>
-                    <p className="text-xs text-slate-600 leading-relaxed">{card.desc}</p>
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-sm sm:text-base font-bengali">
+                        {lang === 'bn' ? card.titleBn : card.titleEn}
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed mt-1">{card.desc}</p>
+                    </div>
                   </div>
                 );
               })}
@@ -593,33 +615,34 @@ export default function DarulArkamPortal() {
 
         {/* ================= TAB 2: PARENT SIGN-UP & TRACKING ================= */}
         {activeTab === 'admissions' && (
-          <div className="grid lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-7 bg-white rounded-3xl border border-emerald-900/15 shadow-lg overflow-hidden">
-              <div className="islamic-hero-pattern px-6 py-6 text-white border-b-4 border-amber-400">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
+          <div className="grid lg:grid-cols-12 gap-6 sm:gap-8">
+            {/* Mobile-friendly Admission Form (16px text-base inputs prevent iOS Safari zoom) */}
+            <div className="lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-emerald-900/15 shadow-md overflow-hidden">
+              <div className="islamic-hero-pattern px-5 sm:px-6 py-5 text-white border-b-4 border-amber-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   Online Student Registration • ভর্তি ফরম
                 </span>
-                <h2 className="text-2xl font-extrabold mt-1 font-bengali">
+                <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5 font-bengali">
                   {lang === 'bn'
                     ? 'অভিভাবক অনলাইন ভর্তি আবেদন ফরম'
                     : 'Parent Online Admission Sign-Up'}
                 </h2>
               </div>
 
-              <div className="p-6 sm:p-8">
+              <div className="p-4 sm:p-8">
                 {submittedApp && (
-                  <div className="mb-6 p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-600 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-900 bg-amber-300 px-3 py-1 rounded-full">
+                  <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-600 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-950 bg-amber-300 px-3 py-1 rounded-full">
                         <FileCheck2 className="w-3.5 h-3.5" />
-                        Admission Slip Generated
+                        Admission Slip Ready
                       </span>
                       <button
                         onClick={() => window.print()}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#043927] text-white px-3 py-1.5 rounded-lg hover:bg-emerald-800 no-print cursor-pointer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-[#043927] text-white px-3.5 py-2 rounded-xl active:scale-95 no-print cursor-pointer"
                       >
                         <Printer className="w-3.5 h-3.5" />
-                        Print Admission Slip
+                        Print / Save PDF
                       </button>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-2 text-sm text-emerald-950 pt-1">
@@ -633,13 +656,13 @@ export default function DarulArkamPortal() {
                         Student: <strong>{submittedApp.studentName}</strong>
                       </p>
                       <p>
-                        Class/Shift:{' '}
+                        Class:{' '}
                         <strong>
                           {submittedApp.classLevel} ({submittedApp.residentialType})
                         </strong>
                       </p>
                       <p>
-                        Guardian Phone: <strong>{submittedApp.phone}</strong>
+                        Phone: <strong>{submittedApp.phone}</strong>
                       </p>
                     </div>
                   </div>
@@ -648,40 +671,41 @@ export default function DarulArkamPortal() {
                 <form onSubmit={handleAdmissionSubmit} className="space-y-4">
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Student Full Name (শিক্ষার্থীর নাম) *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        শিক্ষার্থীর পূর্ণ নাম (Student Full Name) *
                       </label>
                       <input
                         required
+                        autoComplete="name"
                         value={studentName}
                         onChange={(e) => setStudentName(e.target.value)}
                         placeholder="e.g., Abdullah Al Mamun"
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Date of Birth (জন্ম তারিখ) *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        জন্ম তারিখ (Date of Birth) *
                       </label>
                       <input
                         type="date"
                         required
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       />
                     </div>
                   </div>
 
                   <div className="grid sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Department (বিভাগ) *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        বিভাগ (Department) *
                       </label>
                       <select
                         value={department}
                         onChange={(e) => setDepartment(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-3 text-base bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       >
                         {DEPARTMENTS.map((d) => (
                           <option key={d.id} value={d.titleEn}>
@@ -691,13 +715,13 @@ export default function DarulArkamPortal() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Class / Group (শ্রেণি) *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        শ্রেণি (Class / Group) *
                       </label>
                       <select
                         value={classLevel}
                         onChange={(e) => setClassLevel(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-3 text-base bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       >
                         {[
                           'Nursery',
@@ -717,8 +741,8 @@ export default function DarulArkamPortal() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Shift / Residence *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        শিফট / আবাসন (Shift) *
                       </label>
                       <select
                         value={residentialType}
@@ -727,7 +751,7 @@ export default function DarulArkamPortal() {
                             e.target.value as StudentApplication['residentialType']
                           )
                         }
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-3 text-base bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       >
                         <option value="Morning Shift">Morning Shift (প্রাতঃ)</option>
                         <option value="Day Shift">Day Shift (দিবা)</option>
@@ -739,76 +763,82 @@ export default function DarulArkamPortal() {
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Father / Guardian Name (অভিভাবকের নাম) *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        পিতা / অভিভাবকের নাম (Guardian Name) *
                       </label>
                       <input
                         required
                         value={guardianName}
                         onChange={(e) => setGuardianName(e.target.value)}
-                        placeholder="Guardian Full Name"
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        placeholder="Father / Mother Name"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Mobile Number (মোবাইল নম্বর) *
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                        মোবাইল নম্বর (Mobile Number) *
                       </label>
                       <input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
                         required
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="018XXXXXXXX"
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base font-mono focus:outline-none focus:ring-2 focus:ring-emerald-700"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Present Address (বর্তমান ঠিকানা) *
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5 font-bengali">
+                      বর্তমান ঠিকানা (Present Address) *
                     </label>
                     <input
                       required
+                      autoComplete="street-address"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      placeholder="House, Road/Lane, Area, Chattogram"
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                      placeholder="House, Lane, Purba Madarbari, Chattogram"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-700"
                     />
                   </div>
 
                   <button
                     type="submit"
-                    className="w-full bg-gradient-to-r from-[#043927] to-emerald-800 hover:from-emerald-900 hover:to-emerald-700 text-amber-300 font-extrabold py-3.5 rounded-xl shadow-md transition cursor-pointer"
+                    className="w-full bg-gradient-to-r from-[#043927] to-emerald-800 active:scale-[0.99] text-amber-300 font-extrabold py-4 rounded-xl shadow-md transition cursor-pointer text-base font-bengali"
                   >
-                    Submit Admission Application & Generate ID
+                    {lang === 'bn'
+                      ? 'ভর্তি আবেদন জমা দিন ও ট্র্যাকিং আইডি নিন'
+                      : 'Submit Admission & Get Tracking ID'}
                   </button>
                 </form>
               </div>
             </div>
 
             {/* Right Column: Live Parent Status Lookup */}
-            <div className="lg:col-span-5 space-y-6">
-              <div className="bg-white rounded-3xl border border-emerald-900/15 p-6 sm:p-7 shadow-lg space-y-5">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-emerald-900/15 p-5 sm:p-7 shadow-md space-y-4">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                    Parent Portal
+                    Parent Tracking Portal
                   </span>
-                  <h3 className="text-xl font-extrabold text-[#043927] mt-0.5 font-bengali">
+                  <h3 className="text-lg sm:text-xl font-extrabold text-[#043927] mt-0.5 font-bengali">
                     ভর্তি আবেদনের অবস্থা যাচাই করুন
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Try demo ID <strong>DAM-2026-1041</strong> or enter your phone number.
+                    Enter Application ID (try <strong>DAM-2026-1041</strong>) or Guardian Mobile Number.
                   </p>
                 </div>
 
                 <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-4" />
                   <input
                     value={lookupQuery}
                     onChange={(e) => setLookupQuery(e.target.value)}
-                    placeholder="Search ID (DAM-2026-XXXX) or Phone..."
-                    className="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                    placeholder="ID or Phone (018...)"
+                    className="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-700"
                   />
                 </div>
 
@@ -852,16 +882,26 @@ export default function DarulArkamPortal() {
                 )}
               </div>
 
-              <div className="islamic-hero-pattern text-white rounded-3xl p-6 gold-ring space-y-3">
+              <div className="islamic-hero-pattern text-white rounded-2xl sm:rounded-3xl p-5 sm:p-6 gold-ring space-y-3">
                 <h4 className="font-bold text-amber-300 text-base font-bengali">
-                  ভর্তি সংক্রান্ত প্রয়োজনে সরাসরি কথা বলুন
+                  ভর্তি সংক্রান্ত তথ্যের জন্য সরাসরি কল করুন
                 </h4>
                 <p className="text-xs text-emerald-100 leading-relaxed">
-                  Visit our office at Saikat Bhaban, 113 Haji Nasumalum Lane, Purba Madarbari, Chattogram with 2 passport-size photos and birth registration copy.
+                  Saikat Bhaban, 113 Haji Nasumalum Lane, Purba Madarbari, Chattogram. Bring 2 passport photos & birth certificate copy during campus verification.
                 </p>
-                <div className="pt-1 flex flex-wrap gap-2 text-xs font-mono">
-                  <span className="bg-white/15 px-3 py-1.5 rounded-lg">Office: 01816-802292</span>
-                  <span className="bg-white/15 px-3 py-1.5 rounded-lg">Hifz: 01828-769821</span>
+                <div className="grid grid-cols-2 gap-2 pt-1 text-xs font-mono">
+                  <a
+                    href="tel:01816802292"
+                    className="bg-white/15 active:bg-amber-400 active:text-[#02261A] px-3 py-2.5 rounded-xl text-center font-bold"
+                  >
+                    Office: 01816-802292
+                  </a>
+                  <a
+                    href="tel:01828769821"
+                    className="bg-white/15 active:bg-amber-400 active:text-[#02261A] px-3 py-2.5 rounded-xl text-center font-bold"
+                  >
+                    Hifz: 01828-769821
+                  </a>
                 </div>
               </div>
             </div>
@@ -872,88 +912,85 @@ export default function DarulArkamPortal() {
         {activeTab === 'accounting' && (
           <div>
             {!isStaffUnlocked ? (
-              <div className="max-w-md mx-auto bg-white rounded-3xl border-2 border-amber-400 p-8 shadow-xl text-center space-y-5">
-                <div className="w-16 h-16 rounded-2xl islamic-hero-pattern text-amber-300 mx-auto flex items-center justify-center shadow-md">
+              <div className="max-w-md mx-auto bg-white rounded-2xl sm:rounded-3xl border-2 border-amber-400 p-6 sm:p-8 shadow-xl text-center space-y-5">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl islamic-hero-pattern text-amber-300 mx-auto flex items-center justify-center shadow-md">
                   <Lock className="w-7 h-7" />
                 </div>
                 <div>
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">
-                    Restricted Portal
+                    Restricted Staff Access
                   </span>
-                  <h2 className="text-2xl font-extrabold text-[#043927] mt-1">
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#043927] mt-1">
                     Staff Accounting & Bursar Suite
                   </h2>
                   <p className="text-xs text-slate-500 mt-1">
-                    Enter Staff PIN to manage Fee Collection, Official Receipts, Teacher Payroll, Zakat Funds, and Admission Approvals. (Demo PIN: <strong>2001</strong>)
+                    Enter 4-digit Staff PIN to manage Fee Collection, Receipts, Teacher Payroll, and Admissions. (Demo PIN: <strong>2001</strong>)
                   </p>
                 </div>
                 <form onSubmit={handleUnlockStaff} className="space-y-3">
                   <input
                     type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={8}
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value)}
                     placeholder="••••"
-                    className="w-full text-center tracking-[0.5em] text-xl font-mono rounded-xl border border-slate-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+                    className="w-full text-center tracking-[0.5em] text-2xl font-mono rounded-xl border border-slate-300 px-4 py-3.5 focus:outline-none focus:ring-2 focus:ring-emerald-700"
                   />
                   {pinError && <p className="text-xs text-red-600 font-semibold">{pinError}</p>}
                   <button
                     type="submit"
-                    className="w-full islamic-hero-pattern text-amber-300 font-extrabold py-3 rounded-xl shadow-md hover:opacity-95 transition cursor-pointer"
+                    className="w-full islamic-hero-pattern text-amber-300 font-extrabold py-3.5 rounded-xl shadow-md active:scale-[0.99] transition cursor-pointer text-base"
                   >
-                    Unlock Staff Suite
+                    Unlock Accounting Suite
                   </button>
                 </form>
               </div>
             ) : (
-              <div className="space-y-8">
-                {/* KPI Cards + Visual Breakdown */}
-                <div className="grid md:grid-cols-3 gap-6">
-                  <div className="bg-white rounded-2xl border border-emerald-200 p-6 shadow-sm">
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                      <span>TOTAL COLLECTIONS & ZAKAT</span>
-                      <TrendingUp className="w-5 h-5 text-emerald-600" />
-                    </div>
-                    <p className="text-3xl font-extrabold text-emerald-800 mt-2 font-mono">
-                      ৳{financials.totalIncome.toLocaleString()}
-                    </p>
-                    <p className="text-xs text-emerald-700 mt-1">
-                      Tuition, Admission, Boarding & Lillah Fund
-                    </p>
-                  </div>
-
-                  <div className="bg-white rounded-2xl border border-rose-200 p-6 shadow-sm">
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                      <span>TOTAL PAYROLL & EXPENSES</span>
-                      <TrendingDown className="w-5 h-5 text-rose-600" />
-                    </div>
-                    <p className="text-3xl font-extrabold text-rose-700 mt-2 font-mono">
-                      ৳{financials.totalExpense.toLocaleString()}
-                    </p>
-                    <p className="text-xs text-rose-700 mt-1">
-                      Faculty Honorarium, RO Water, Power & Maintenance
-                    </p>
-                  </div>
-
-                  <div className="islamic-hero-pattern text-white rounded-2xl p-6 gold-ring">
+              <div className="space-y-6 sm:space-y-8">
+                {/* KPI Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-6">
+                  <div className="islamic-hero-pattern text-white rounded-2xl p-5 sm:p-6 gold-ring sm:order-3">
                     <div className="flex items-center justify-between text-xs font-bold text-amber-200">
-                      <span>NET CASH & BANK BALANCE</span>
+                      <span>NET FUND BALANCE</span>
                       <Wallet className="w-5 h-5 text-amber-300" />
                     </div>
-                    <p className="text-3xl font-extrabold text-amber-300 mt-2 font-mono">
+                    <p className="text-2xl sm:text-3xl font-extrabold text-amber-300 mt-1.5 font-mono">
                       ৳{financials.netBalance.toLocaleString()}
                     </p>
-                    <p className="text-xs text-emerald-100 mt-1">
-                      Audited Live General Ledger Balance
+                    <p className="text-[11px] text-emerald-100 mt-1">
+                      Live Cash, Mobile Money & Bank Balance
+                    </p>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-emerald-200 p-5 sm:p-6 shadow-2xs sm:order-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                      <span>TOTAL INCOME & ZAKAT</span>
+                      <TrendingUp className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-emerald-800 mt-1.5 font-mono">
+                      ৳{financials.totalIncome.toLocaleString()}
+                    </p>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-rose-200 p-5 sm:p-6 shadow-2xs sm:order-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                      <span>EXPENSES & PAYROLL</span>
+                      <TrendingDown className="w-5 h-5 text-rose-600" />
+                    </div>
+                    <p className="text-2xl sm:text-3xl font-extrabold text-rose-700 mt-1.5 font-mono">
+                      ৳{financials.totalExpense.toLocaleString()}
                     </p>
                   </div>
                 </div>
 
-                {/* Visual Account Head Distribution Chart */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm no-print">
-                  <h3 className="text-sm font-extrabold uppercase tracking-wider text-[#043927] mb-4">
+                {/* Account Head Distribution */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs no-print">
+                  <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#043927] mb-3.5">
                     Account Head Distribution (BDT)
                   </h3>
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {Object.entries(financials.byCategory).map(([cat, amt]) => {
                       const maxVal = Math.max(...Object.values(financials.byCategory), 1);
                       const pct = Math.min(100, Math.round((amt / maxVal) * 100));
@@ -962,7 +999,7 @@ export default function DarulArkamPortal() {
                         cat === 'Utilities & Water Filter' ||
                         cat === 'Building & Security';
                       return (
-                        <div key={cat} className="bg-[#FAF8F2] p-3.5 rounded-xl border border-slate-200/80">
+                        <div key={cat} className="bg-[#FAF8F2] p-3 rounded-xl border border-slate-200/80">
                           <div className="flex justify-between text-xs font-bold mb-1.5">
                             <span className="text-slate-800">{cat}</span>
                             <span className="font-mono text-slate-900">
@@ -984,14 +1021,15 @@ export default function DarulArkamPortal() {
                 </div>
 
                 {/* Post Voucher + Admission Approvals */}
-                <div className="grid lg:grid-cols-12 gap-8 no-print">
-                  <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                    <h3 className="font-extrabold text-[#043927] text-lg flex items-center gap-2">
+                <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 no-print">
+                  {/* Mobile-Optimized Voucher Entry */}
+                  <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-4">
+                    <h3 className="font-extrabold text-[#043927] text-base sm:text-lg flex items-center gap-2">
                       <PlusCircle className="w-5 h-5 text-emerald-700" />
-                      Record Fee Receipt / Expense Voucher
+                      Post Fee Receipt / Expense
                     </h3>
 
-                    <form onSubmit={handleAddLedgerEntry} className="space-y-3 text-sm">
+                    <form onSubmit={handleAddLedgerEntry} className="space-y-3.5">
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
@@ -999,13 +1037,13 @@ export default function DarulArkamPortal() {
                             setTxnType('INCOME');
                             setTxnCategory('Monthly Tuition');
                           }}
-                          className={`py-2.5 rounded-xl font-bold border cursor-pointer ${
+                          className={`py-3 rounded-xl text-sm font-bold border cursor-pointer ${
                             txnType === 'INCOME'
                               ? 'bg-emerald-900 border-emerald-900 text-amber-300'
                               : 'border-slate-200 text-slate-600'
                           }`}
                         >
-                          + Collect Fee / Zakat
+                          + Fee / Zakat
                         </button>
                         <button
                           type="button"
@@ -1013,26 +1051,26 @@ export default function DarulArkamPortal() {
                             setTxnType('EXPENSE');
                             setTxnCategory('Teacher Payroll');
                           }}
-                          className={`py-2.5 rounded-xl font-bold border cursor-pointer ${
+                          className={`py-3 rounded-xl text-sm font-bold border cursor-pointer ${
                             txnType === 'EXPENSE'
                               ? 'bg-rose-700 border-rose-700 text-white'
                               : 'border-slate-200 text-slate-600'
                           }`}
                         >
-                          − Expense / Payroll
+                          − Expense / Pay
                         </button>
                       </div>
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Ledger Account Head
+                          Account Head
                         </label>
                         <select
                           value={txnCategory}
                           onChange={(e) =>
                             setTxnCategory(e.target.value as TransactionCategory)
                           }
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white"
+                          className="w-full rounded-xl border border-slate-300 px-3 py-3 text-base bg-white"
                         >
                           {txnType === 'INCOME' ? (
                             <>
@@ -1063,8 +1101,8 @@ export default function DarulArkamPortal() {
                           required
                           value={txnDesc}
                           onChange={(e) => setTxnDesc(e.target.value)}
-                          placeholder="e.g., January Tuition - Abdullah Class 4"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2.5"
+                          placeholder="e.g., Monthly Fee - Abdullah Class 4"
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base"
                         />
                       </div>
 
@@ -1076,8 +1114,8 @@ export default function DarulArkamPortal() {
                           <input
                             value={txnRef}
                             onChange={(e) => setTxnRef(e.target.value)}
-                            placeholder="DAM-2026-1041"
-                            className="w-full rounded-xl border border-slate-300 px-3 py-2.5"
+                            placeholder="DAM-2026-XXXX"
+                            className="w-full rounded-xl border border-slate-300 px-3 py-3 text-base"
                           />
                         </div>
                         <div>
@@ -1091,12 +1129,12 @@ export default function DarulArkamPortal() {
                                 e.target.value as LedgerEntry['paymentMethod']
                               )
                             }
-                            className="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-white"
+                            className="w-full rounded-xl border border-slate-300 px-3 py-3 text-base bg-white"
                           >
                             <option value="Cash">Cash</option>
                             <option value="bKash">bKash</option>
                             <option value="Nagad">Nagad</option>
-                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Bank Transfer">Bank</option>
                           </select>
                         </div>
                       </div>
@@ -1107,33 +1145,94 @@ export default function DarulArkamPortal() {
                         </label>
                         <input
                           type="number"
+                          inputMode="numeric"
                           min="1"
                           required
                           value={txnAmount}
                           onChange={(e) => setTxnAmount(e.target.value)}
                           placeholder="1500"
-                          className="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-base"
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-3 font-mono text-base"
                         />
                       </div>
 
                       <button
                         type="submit"
-                        className="w-full bg-[#043927] hover:bg-emerald-900 text-amber-300 font-extrabold py-3 rounded-xl shadow-sm transition cursor-pointer"
+                        className="w-full bg-[#043927] active:scale-[0.99] text-amber-300 font-extrabold py-3.5 rounded-xl shadow-sm transition cursor-pointer text-base"
                       >
                         {txnType === 'INCOME'
-                          ? 'Post & Generate Printable Receipt'
-                          : 'Post Expense Voucher'}
+                          ? 'Save & Open Money Receipt'
+                          : 'Save Expense Voucher'}
                       </button>
                     </form>
                   </div>
 
-                  {/* Admission Approvals Table */}
-                  <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                    <h3 className="font-extrabold text-[#043927] text-lg flex items-center gap-2">
+                  {/* Admission Approvals: Stacked Cards on Phone, Table on Desktop */}
+                  <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-4">
+                    <h3 className="font-extrabold text-[#043927] text-base sm:text-lg flex items-center gap-2">
                       <Clock className="w-5 h-5 text-amber-600" />
-                      Parent Sign-Up Queue ({applications.length})
+                      Admission Sign-Up Queue ({applications.length})
                     </h3>
-                    <div className="overflow-x-auto">
+
+                    {/* Mobile Cards (< md) */}
+                    <div className="md:hidden space-y-3">
+                      {applications.map((app) => (
+                        <div
+                          key={app.id}
+                          className="rounded-xl border border-slate-200 bg-[#FAF8F2] p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-xs font-extrabold text-[#043927]">
+                              {app.id}
+                            </span>
+                            <span
+                              className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                                app.status === 'Approved' || app.status === 'Enrolled'
+                                  ? 'bg-emerald-100 text-emerald-900'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {app.status}
+                            </span>
+                          </div>
+                          <div>
+                            <p className="font-bold text-slate-900 text-sm">{app.studentName}</p>
+                            <p className="text-xs text-slate-600">
+                              {app.classLevel} • {app.residentialType}
+                            </p>
+                          </div>
+                          <div className="flex items-center justify-between pt-1 border-t border-slate-200/80">
+                            <a
+                              href={`tel:${app.phone.replace(/-/g, '')}`}
+                              className="inline-flex items-center gap-1 font-mono text-xs font-bold text-emerald-800"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                              {app.phone}
+                            </a>
+                            <div>
+                              {app.status === 'Pending' && (
+                                <button
+                                  onClick={() => updateApplicationStatus(app.id, 'Approved')}
+                                  className="text-xs bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg font-bold cursor-pointer"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {app.status === 'Approved' && (
+                                <button
+                                  onClick={() => updateApplicationStatus(app.id, 'Enrolled')}
+                                  className="text-xs bg-[#043927] text-amber-300 px-3.5 py-1.5 rounded-lg font-bold cursor-pointer"
+                                >
+                                  Mark Enrolled
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table (md+) */}
+                    <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-left text-sm">
                         <thead>
                           <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
@@ -1170,9 +1269,7 @@ export default function DarulArkamPortal() {
                               <td className="py-3 text-right">
                                 {app.status === 'Pending' && (
                                   <button
-                                    onClick={() =>
-                                      updateApplicationStatus(app.id, 'Approved')
-                                    }
+                                    onClick={() => updateApplicationStatus(app.id, 'Approved')}
                                     className="text-xs bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1 rounded-lg font-bold cursor-pointer"
                                   >
                                     Approve
@@ -1180,9 +1277,7 @@ export default function DarulArkamPortal() {
                                 )}
                                 {app.status === 'Approved' && (
                                   <button
-                                    onClick={() =>
-                                      updateApplicationStatus(app.id, 'Enrolled')
-                                    }
+                                    onClick={() => updateApplicationStatus(app.id, 'Enrolled')}
                                     className="text-xs bg-[#043927] text-amber-300 px-3 py-1 rounded-lg font-bold cursor-pointer"
                                   >
                                     Enroll
@@ -1197,12 +1292,12 @@ export default function DarulArkamPortal() {
                   </div>
                 </div>
 
-                {/* General Ledger with Receipt Button */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* General Ledger: Mobile Cards on Phone, Table on Desktop */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-2xs space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <FileText className="w-5 h-5 text-[#043927]" />
-                      <h3 className="font-extrabold text-[#043927] text-lg">
+                      <h3 className="font-extrabold text-[#043927] text-base sm:text-lg">
                         Official General Ledger
                       </h3>
                     </div>
@@ -1214,7 +1309,7 @@ export default function DarulArkamPortal() {
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
                             ledgerFilter === f
                               ? 'bg-[#043927] text-amber-300'
-                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                              : 'bg-slate-100 text-slate-700'
                           }`}
                         >
                           {f}
@@ -1222,22 +1317,68 @@ export default function DarulArkamPortal() {
                       ))}
                       <button
                         onClick={exportLedgerCSV}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-300 text-[#02261A] hover:bg-amber-400 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-300 text-[#02261A] cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Export CSV
+                        CSV
                       </button>
                       <button
                         onClick={() => window.print()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 hover:bg-slate-200 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 cursor-pointer"
                       >
                         <Printer className="w-3.5 h-3.5" />
-                        Print Ledger
+                        Print
                       </button>
                     </div>
                   </div>
 
-                  <div className="overflow-x-auto">
+                  {/* Mobile Ledger Cards (< md) */}
+                  <div className="md:hidden space-y-3">
+                    {filteredLedger.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="rounded-xl border border-slate-200 p-3.5 bg-[#FAF8F2] space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                              entry.type === 'INCOME'
+                                ? 'bg-emerald-100 text-emerald-900'
+                                : 'bg-rose-100 text-rose-900'
+                            }`}
+                          >
+                            {entry.category}
+                          </span>
+                          <span
+                            className={`font-mono font-extrabold text-base ${
+                              entry.type === 'INCOME' ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {entry.type === 'INCOME' ? '+' : '−'}৳
+                            {entry.amount.toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {entry.description}
+                        </p>
+                        <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-200/70">
+                          <span>
+                            {entry.id} • {entry.date} • {entry.paymentMethod}
+                          </span>
+                          <button
+                            onClick={() => setActiveReceipt(entry)}
+                            className="inline-flex items-center gap-1 font-bold text-[#043927] bg-amber-300/60 px-2.5 py-1 rounded-md"
+                          >
+                            <Receipt className="w-3.5 h-3.5" />
+                            Receipt
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Ledger Table (md+) */}
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left text-sm">
                       <thead>
                         <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
@@ -1307,25 +1448,25 @@ export default function DarulArkamPortal() {
 
       {/* Printable Official Money Receipt / Voucher Modal */}
       {activeReceipt && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full border-2 border-amber-400 shadow-2xl overflow-hidden">
-            <div className="islamic-hero-pattern text-white px-6 py-4 flex items-center justify-between border-b-2 border-amber-400">
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full border-t-4 sm:border-2 border-amber-400 shadow-2xl overflow-hidden">
+            <div className="islamic-hero-pattern text-white px-5 py-4 flex items-center justify-between border-b-2 border-amber-400">
               <div>
                 <p className="text-[11px] text-amber-300 font-bengali">
                   {MADRASHA_INFO.bismillah}
                 </p>
-                <h4 className="font-extrabold text-lg text-white font-bengali">
+                <h4 className="font-extrabold text-base sm:text-lg text-white font-bengali">
                   {MADRASHA_INFO.nameBn} • Official Voucher
                 </h4>
               </div>
               <button
                 onClick={() => setActiveReceipt(null)}
-                className="text-white/80 hover:text-white no-print cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/10 text-white no-print cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-4 text-sm">
+            <div className="p-5 sm:p-6 space-y-4 text-sm pb-safe">
               <div className="flex justify-between border-b pb-3">
                 <div>
                   <span className="text-xs text-slate-500 block">Voucher No.</span>
@@ -1337,23 +1478,23 @@ export default function DarulArkamPortal() {
                 </div>
               </div>
               <div className="space-y-2">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <span className="text-slate-500">Account Head:</span>
                   <strong className="text-slate-900">{activeReceipt.category}</strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Particulars:</span>
-                  <strong className="text-slate-900 text-right max-w-xs">
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500 shrink-0">Particulars:</span>
+                  <strong className="text-slate-900 text-right">
                     {activeReceipt.description}
                   </strong>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Reference / ID:</span>
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Reference:</span>
                   <strong className="font-mono">
                     {activeReceipt.studentOrPayeeId || 'N/A'}
                   </strong>
                 </div>
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-3">
                   <span className="text-slate-500">Payment Mode:</span>
                   <strong>{activeReceipt.paymentMethod}</strong>
                 </div>
@@ -1364,21 +1505,17 @@ export default function DarulArkamPortal() {
                   ৳{activeReceipt.amount.toLocaleString()}/-
                 </span>
               </div>
-              <div className="pt-6 flex justify-between text-xs text-slate-500">
-                <span className="border-t border-slate-300 pt-1">Guardian / Payee</span>
-                <span className="border-t border-slate-300 pt-1">Authorized Bursar Seal</span>
-              </div>
               <div className="flex gap-3 pt-2 no-print">
                 <button
                   onClick={() => window.print()}
-                  className="flex-1 bg-[#043927] text-amber-300 font-bold py-2.5 rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="flex-1 bg-[#043927] text-amber-300 font-bold py-3 rounded-xl inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
-                  Print Receipt
+                  Print / Save PDF
                 </button>
                 <button
                   onClick={() => setActiveReceipt(null)}
-                  className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer"
+                  className="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer"
                 >
                   Close
                 </button>
@@ -1388,30 +1525,77 @@ export default function DarulArkamPortal() {
         </div>
       )}
 
+      {/* Mobile Quick-Call Action Sheet */}
+      {showCallSheet && (
+        <div
+          onClick={() => setShowCallSheet(false)}
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-end justify-center lg:hidden no-print"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full rounded-t-3xl p-5 pb-safe space-y-3 border-t-4 border-amber-400 shadow-2xl"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div>
+                <p className="text-xs font-bold text-emerald-800 uppercase">Direct Call</p>
+                <h4 className="text-lg font-extrabold text-[#043927] font-bengali">
+                  মাদ্রাসায় সরাসরি কল করুন
+                </h4>
+              </div>
+              <button
+                onClick={() => setShowCallSheet(false)}
+                className="p-2 rounded-full bg-slate-100 text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {MADRASHA_INFO.contacts.map((c) => (
+                <a
+                  key={c.phone}
+                  href={`tel:${c.phone.replace(/-/g, '')}`}
+                  className="flex items-center justify-between p-3.5 rounded-2xl bg-[#FAF8F2] active:bg-emerald-50 border border-slate-200"
+                >
+                  <div>
+                    <p className="font-bold text-[#043927] font-bengali text-sm">
+                      {c.roleBn} ({c.roleEn})
+                    </p>
+                    <p className="font-mono text-sm font-bold text-slate-700">{c.phone}</p>
+                  </div>
+                  <span className="w-10 h-10 rounded-full bg-[#043927] text-amber-300 flex items-center justify-center">
+                    <PhoneCall className="w-4 h-4" />
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Rich Banner-Matched Footer */}
-      <footer className="islamic-hero-pattern text-emerald-100 border-t-4 border-amber-400 py-10 px-4 mt-12 no-print">
-        <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-8 text-sm">
-          <div className="space-y-2">
-            <h4 className="text-xl font-extrabold text-amber-300 font-bengali">
+      <footer className="islamic-hero-pattern text-emerald-100 border-t-4 border-amber-400 py-8 sm:py-10 px-4 mt-8 no-print">
+        <div className="max-w-7xl mx-auto grid md:grid-cols-3 gap-6 sm:gap-8 text-sm">
+          <div className="space-y-1.5">
+            <h4 className="text-lg sm:text-xl font-extrabold text-amber-300 font-bengali">
               {MADRASHA_INFO.nameBn}
             </h4>
             <p className="text-xs text-emerald-100/90 font-bengali">
               {MADRASHA_INFO.addressBn}
             </p>
-            <p className="text-xs text-amber-200/90 pt-1">
+            <p className="text-xs text-amber-200/90 pt-1 font-bengali">
               স্থাপিত: ২০০১ ইং • সাফল্যের ২৬ বছর পেরিয়ে
             </p>
           </div>
-          <div className="space-y-1.5 text-xs">
-            <p className="font-bold text-amber-300 uppercase tracking-wider mb-2">
+          <div className="space-y-1 text-xs">
+            <p className="font-bold text-amber-300 uppercase tracking-wider mb-1.5">
               Academic Boards
             </p>
             <p>• Nursery – Class 3: Noorani Board Curriculum</p>
             <p>• Class 4 – Class 5: Bangladesh Madrasah Education Board</p>
             <p>• Residential & Non-Residential Hifzkhana & Najera</p>
           </div>
-          <div className="space-y-1.5 text-xs">
-            <p className="font-bold text-amber-300 uppercase tracking-wider mb-2">
+          <div className="space-y-1 text-xs">
+            <p className="font-bold text-amber-300 uppercase tracking-wider mb-1.5">
               Official Contact Numbers
             </p>
             {MADRASHA_INFO.contacts.map((c) => (
@@ -1422,6 +1606,68 @@ export default function DarulArkamPortal() {
           </div>
         </div>
       </footer>
+
+      {/* Sticky Native-Style Bottom App Navigation Bar (Phones & Tablets < lg) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#02261A]/95 backdrop-blur-md border-t-2 border-amber-400/80 text-emerald-100 pb-safe no-print shadow-[0_-8px_25px_rgba(0,0,0,0.25)]">
+        <div className="grid grid-cols-4 px-1 pt-1.5">
+          {[
+            {
+              id: 'overview' as const,
+              icon: BookOpen,
+              bn: 'বিভাগসমূহ',
+              en: 'Campus',
+            },
+            {
+              id: 'admissions' as const,
+              icon: UserPlus,
+              bn: 'ভর্তি ফরম',
+              en: 'Admission',
+            },
+            {
+              id: 'accounting' as const,
+              icon: Wallet,
+              bn: 'একাউন্টিং',
+              en: 'Staff',
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => switchTab(item.id)}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
+                  active ? 'text-amber-300 font-extrabold' : 'text-emerald-200/80'
+                }`}
+              >
+                <div
+                  className={`px-3 py-1 rounded-full transition ${
+                    active ? 'bg-amber-400/20' : ''
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                </div>
+                <span className="text-[11px] mt-0.5 font-bengali">
+                  {lang === 'bn' ? item.bn : item.en}
+                </span>
+              </button>
+            );
+          })}
+
+          {/* 4th Thumb Button: Instant Direct Call Sheet */}
+          <button
+            onClick={() => setShowCallSheet(true)}
+            className="flex flex-col items-center justify-center py-1.5 rounded-xl text-amber-300"
+          >
+            <div className="px-3 py-1 rounded-full bg-red-700/90 text-white shadow-xs">
+              <PhoneCall className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] mt-0.5 font-bold font-bengali">
+              {lang === 'bn' ? 'কল করুন' : 'Call Now'}
+            </span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

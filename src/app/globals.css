@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
   body {
     font-family: var(--font-jakarta), var(--font-bengali), sans-serif;
   }
@@ -12,6 +16,10 @@
 
 .font-display {
   font-family: var(--font-playfair), var(--font-bengali), serif;
+}
+
+.pb-safe {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
 /* Subtle Islamic Geometric Lattice Background */
@@ -36,7 +44,6 @@
     );
 }
 
-/* Gold Shimmer Accent Border */
 .gold-ring {
   box-shadow: 0 0 0 1px rgba(245, 196, 81, 0.35), 0 12px 30px -8px rgba(4, 57, 39, 0.25);
 }
