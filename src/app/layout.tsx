@@ -28,14 +28,17 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Darul Arkam Madrasha | দারুল আরকাম মাদ্রাসা (Est. 2001)',
+  title: 'Darul Arkam Madrasha | দারুল আরকাম মাদ্রাসা — Purba Madarbari, Chattogram',
   description:
-    'Nursery to Class 5 (Noorani & Bangladesh Madrasah Education Board), Najera & Residential/Non-Residential Hifzkhana at Purba Madarbari, Chattogram.',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'Darul Arkam',
-  },
+    'Established 2001. Nursery to Class 5 (Noorani & Bangladesh Madrasah Education Board), Najera & Residential/Non-Residential Hifzkhana at Saikat Bhaban, 113 Haji Nasumalum Lane, Purba Madarbari, Chattogram.',
+  keywords: [
+    'Darul Arkam Madrasha',
+    'দারুল আরকাম মাদ্রাসা',
+    'Madrasha in Chattogram',
+    'Purba Madarbari Madrasha',
+    'Hifzkhana Chattogram',
+    'Noorani Madrasha Chittagong',
+  ],
 };
 
 export default function RootLayout({
@@ -43,12 +46,30 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'EducationalOrganization',
+    name: 'Darul Arkam Madrasha (দারুল আরকাম মাদ্রাসা)',
+    foundingDate: '2001',
+    telephone: '+8801816802292',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: 'Saikat Bhaban, 113 Haji Nasumalum Lane, Purba Madarbari',
+      addressLocality: 'Chattogram',
+      addressCountry: 'BD',
+    },
+  };
+
   return (
     <html
-      lang="bn"
+      lang="en"
       className={`${jakarta.variable} ${playfair.variable} ${hindSiliguri.variable}`}
     >
       <body className="font-sans antialiased bg-[#FAF8F2] text-slate-900 selection:bg-amber-300 selection:text-emerald-950 overflow-x-hidden">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         {children}
       </body>
     </html>

@@ -14,15 +14,10 @@
   font-family: var(--font-bengali), sans-serif;
 }
 
-.font-display {
-  font-family: var(--font-playfair), var(--font-bengali), serif;
-}
-
 .pb-safe {
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
-/* Subtle Islamic Geometric Lattice Background */
 .islamic-hero-pattern {
   background-color: #043927;
   background-image:
