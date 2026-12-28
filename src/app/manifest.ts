@@ -5,11 +5,11 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Darul Arkam Madrasha',
     short_name: 'Darul Arkam',
     description:
-      'Nursery to Class 5 (Noorani & Bangladesh Madrasah Education Board), Najera & Hifzkhana — Purba Madarbari, Chattogram.',
+      'Nursery to Class 5, Najera & Hifzkhana at Saikat Bhaban, Purba Madarbari, Chattogram.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#FAF8F2',
-    theme_color: '#02261A',
+    background_color: '#F8FAFC',
+    theme_color: '#0B2545',
     icons: [
       {
         src: '/icon',

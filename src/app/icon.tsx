@@ -14,16 +14,16 @@ export default function Icon() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#043927',
-          borderRadius: '40px',
-          border: '8px solid #F5C451',
-          color: '#F5C451',
+          background: '#0B2545',
+          borderRadius: '42px',
+          border: '8px solid #FFFFFF',
+          color: '#FFFFFF',
           fontWeight: 800,
           fontFamily: 'sans-serif',
         }}
       >
         <div style={{ fontSize: 64, lineHeight: 1, display: 'flex' }}>DA</div>
-        <div style={{ fontSize: 20, color: '#D1FAE5', marginTop: 6, display: 'flex' }}>
+        <div style={{ fontSize: 20, color: '#BFDBFE', marginTop: 6, display: 'flex' }}>
           2001
         </div>
       </div>
