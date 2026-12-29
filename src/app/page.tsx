@@ -1,7 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { StaffWorkspace } from '@/components/StaffWorkspace';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -12,9 +14,15 @@ import {
   Download,
   FileImage,
   GraduationCap,
+  Hammer,
   Image as ImageIcon,
+  Landmark,
+  Loader2,
   Lock,
+  LogIn,
+  LogOut,
   MapPin,
+  Megaphone,
   MessageSquare,
   Phone,
   PhoneCall,
@@ -29,13 +37,23 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { authClient } from '@/lib/auth/client';
+import { StaffAccessCard, StaffAuthBox } from '@/components/StaffAuthBox';
+import {
+  addContactAction,
+  addLedgerEntryAction,
+  checkStaffAuthorization,
+  loadStaffWorkspaceAction,
+  lookupApplicationsAction,
+  lookupStudentProgressAction,
+  submitAdmissionAction,
+  submitFeedbackAction,
+  updateApplicationStatusAction,
+  updateStudentProgressAction,
+} from '@/app/actions';
 import {
   DAILY_SCHEDULES,
   DEPARTMENTS,
-  INITIAL_APPLICATIONS,
-  INITIAL_CONTACTS,
-  INITIAL_FEEDBACK,
-  INITIAL_LEDGER,
   INITIAL_PROGRESS,
   MADRASHA_INFO,
 } from '@/data/madrashaData';
@@ -44,7 +62,11 @@ import {
   ContactRole,
   DepartmentProgram,
   DirectoryContact,
-  FeedbackItem,
+  EnrolledStudentFee,
+  OfficeTaskItem,
+  PrintOrderItem,
+  StaffRole,
+  TeacherSalaryRoster,
   FundType,
   LedgerEntry,
   StudentApplication,
@@ -138,8 +160,6 @@ const CAMPUS_GALLERY: GalleryPhoto[] = [
   },
 ];
 
-const STAFF_PIN = '2001';
-
 function formatWhatsAppUrl(phone: string) {
   const digits = phone.replace(/\D/g, '');
   const bdDigits = digits.startsWith('01') ? `88${digits}` : digits;
@@ -197,6 +217,7 @@ export default function DarulArkamPortal() {
   const [galleryFilter, setGalleryFilter] = useState<GalleryCategory>('ALL');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showPosterModal, setShowPosterModal] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
   const [heroPhotoIdx, setHeroPhotoIdx] = useState(0);
 
   const [scheduleMode, setScheduleMode] = useState<'academic' | 'hifz'>('academic');
@@ -205,29 +226,47 @@ export default function DarulArkamPortal() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [logoMissing, setLogoMissing] = useState(false);
 
-  // Persistent Data
-  const [applications, setApplications] = useState<StudentApplication[]>(INITIAL_APPLICATIONS);
+  // Neon Managed Better Auth Client State
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authErr, setAuthErr] = useState('');
+
+  const [isSignedIn, setIsSignedIn] = useState(false);
+  const [isAuthorizedStaff, setIsAuthorizedStaff] = useState(false);
+  const [staffEmail, setStaffEmail] = useState<string | null>(null);
+  const [staffRole, setStaffRole] = useState<StaffRole | null>(null);
+  const [enrolledStudents, setEnrolledStudents] = useState<EnrolledStudentFee[]>([]);
+  const [teacherRoster, setTeacherRoster] = useState<TeacherSalaryRoster[]>([]);
+  const [printOrders, setPrintOrders] = useState<PrintOrderItem[]>([]);
+  const [officeTasks, setOfficeTasks] = useState<OfficeTaskItem[]>([]);
+  const [staffLoading, setStaffLoading] = useState(true);
+  const [dbError, setDbError] = useState<string | null>(null);
+
+  // Neon Workspace Data
+  const [applications, setApplications] = useState<StudentApplication[]>([]);
   const [progressRecords, setProgressRecords] =
     useState<StudentProgressRecord[]>(INITIAL_PROGRESS);
-  const [contacts, setContacts] = useState<DirectoryContact[]>(INITIAL_CONTACTS);
-  const [ledger, setLedger] = useState<LedgerEntry[]>(INITIAL_LEDGER);
-  const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>(INITIAL_FEEDBACK);
-  const [hydrated, setHydrated] = useState(false);
+  const [contacts, setContacts] = useState<DirectoryContact[]>([]);
+  const [ledger, setLedger] = useState<LedgerEntry[]>([]);
 
-  // Staff Auth
-  const [pinInput, setPinInput] = useState('');
-  const [isStaffUnlocked, setIsStaffUnlocked] = useState(false);
-  const [pinError, setPinError] = useState('');
-
-  // Progress State
+  // Public Student Progress Search
   const [progressQuery, setProgressQuery] = useState('DAM-2026-1042');
+  const [matchedProgress, setMatchedProgress] = useState<StudentProgressRecord | null>(
+    INITIAL_PROGRESS[1]
+  );
+  const [progressSearching, setProgressSearching] = useState(false);
+
+  // Teacher Progress Edit State
   const [editStudentId, setEditStudentId] = useState('DAM-2026-1042');
   const [editParas, setEditParas] = useState('14');
   const [editSabaq, setEditSabaq] = useState('');
   const [editNote, setEditNote] = useState('');
   const [progressSavedToast, setProgressSavedToast] = useState(false);
 
-  // Admission State
+  // Public Admission Form
   const [studentName, setStudentName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [department, setDepartment] = useState(DEPARTMENTS[0].titleEn);
@@ -236,9 +275,13 @@ export default function DarulArkamPortal() {
     useState<StudentApplication['residentialType']>('Morning Shift');
   const [guardianName, setGuardianName] = useState('');
   const [phone, setPhone] = useState('');
+  const [guardianEmail, setGuardianEmail] = useState('');
   const [address, setAddress] = useState('');
+  const [submittingAdmission, setSubmittingAdmission] = useState(false);
   const [submittedApp, setSubmittedApp] = useState<StudentApplication | null>(null);
+
   const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResults, setLookupResults] = useState<StudentApplication[]>([]);
 
   // Directory State
   const [contactSearch, setContactSearch] = useState('');
@@ -251,62 +294,108 @@ export default function DarulArkamPortal() {
   const [newContactPhone, setNewContactPhone] = useState('');
   const [newContactAddress, setNewContactAddress] = useState('');
 
-  // Accounting State
-  const [smsNote, setSmsNote] = useState('');
+  // Operator-Friendly Accounting State
   const [txnType, setTxnType] = useState<TransactionType>('INCOME');
   const [txnFund, setTxnFund] = useState<FundType>('General Fund');
-  const [txnCategory, setTxnCategory] = useState<TransactionCategory>('Monthly Tuition');
+  const [txnCategory, setTxnCategory] =
+    useState<TransactionCategory>('Teacher Tuition Handover');
   const [txnDesc, setTxnDesc] = useState('');
   const [txnRef, setTxnRef] = useState('');
   const [txnAmount, setTxnAmount] = useState('');
   const [txnMethod, setTxnMethod] = useState<LedgerEntry['paymentMethod']>('Cash');
+  const [savingVoucher, setSavingVoucher] = useState(false);
   const [ledgerFilter, setLedgerFilter] = useState<'ALL' | FundType>('ALL');
   const [activeReceipt, setActiveReceipt] = useState<LedgerEntry | null>(null);
 
   // Feedback State
   const [fbName, setFbName] = useState('');
-  const [fbRelation, setFbRelation] = useState<FeedbackItem['relation']>('Parent');
   const [fbMessage, setFbMessage] = useState('');
   const [fbSent, setFbSent] = useState(false);
 
-  useEffect(() => {
-    const savedApps = localStorage.getItem('dam_apps_v3');
-    const savedProg = localStorage.getItem('dam_progress_v3');
-    const savedContacts = localStorage.getItem('dam_contacts_v3');
-    const savedLedger = localStorage.getItem('dam_ledger_v3');
-    const savedFb = localStorage.getItem('dam_feedback_v3');
-    if (savedApps) setApplications(JSON.parse(savedApps));
-    if (savedProg) setProgressRecords(JSON.parse(savedProg));
-    if (savedContacts) setContacts(JSON.parse(savedContacts));
-    if (savedLedger) setLedger(JSON.parse(savedLedger));
-    if (savedFb) setFeedbackList(JSON.parse(savedFb));
-    setHydrated(true);
+  const refreshStaffWorkspace = useCallback(async () => {
+    setStaffLoading(true);
+    setDbError(null);
+    try {
+      const authStatus = await checkStaffAuthorization();
+      setIsSignedIn(authStatus.isSignedIn);
+      setIsAuthorizedStaff(authStatus.isAuthorizedStaff);
+      setStaffEmail(authStatus.email);
+      setStaffRole(authStatus.staffRole);
+
+      if (authStatus.isAuthorizedStaff) {
+        const workspace = await loadStaffWorkspaceAction();
+        setApplications(workspace.applications);
+        setContacts(workspace.contacts);
+        setLedger(workspace.ledger);
+        setEnrolledStudents(workspace.enrolledStudents);
+        setTeacherRoster(workspace.teacherRoster);
+        setPrintOrders(workspace.printOrders);
+        setOfficeTasks(workspace.officeTasks);
+        if (workspace.progressRecords.length > 0) {
+          setProgressRecords(workspace.progressRecords);
+        }
+      }
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : 'Database connection error');
+    } finally {
+      setStaffLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem('dam_apps_v3', JSON.stringify(applications));
-  }, [applications, hydrated]);
+    refreshStaffWorkspace();
+  }, [refreshStaffWorkspace]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem('dam_progress_v3', JSON.stringify(progressRecords));
-  }, [progressRecords, hydrated]);
+    const q = progressQuery.trim();
+    if (!q) {
+      setMatchedProgress(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setProgressSearching(true);
+      try {
+        const rec = await lookupStudentProgressAction(q);
+        if (!cancelled) setMatchedProgress(rec);
+      } catch {
+        const fallback =
+          INITIAL_PROGRESS.find(
+            (r) =>
+              r.studentId.toLowerCase() === q.toLowerCase() ||
+              r.studentName.toLowerCase().includes(q.toLowerCase())
+          ) || null;
+        if (!cancelled) setMatchedProgress(fallback);
+      } finally {
+        if (!cancelled) setProgressSearching(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [progressQuery]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem('dam_contacts_v3', JSON.stringify(contacts));
-  }, [contacts, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem('dam_ledger_v3', JSON.stringify(ledger));
-  }, [ledger, hydrated]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem('dam_feedback_v3', JSON.stringify(feedbackList));
-  }, [feedbackList, hydrated]);
+    const q = lookupQuery.trim();
+    if (!q) {
+      setLookupResults([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await lookupApplicationsAction(q);
+        if (!cancelled) setLookupResults(res);
+      } catch {
+        if (!cancelled) setLookupResults([]);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [lookupQuery]);
 
   function switchTab(tab: ActiveTab) {
     setActiveTab(tab);
@@ -315,23 +404,24 @@ export default function DarulArkamPortal() {
     }
   }
 
+  function applyQuickPreset(preset: {
+    type: TransactionType;
+    fund: FundType;
+    category: TransactionCategory;
+    method: LedgerEntry['paymentMethod'];
+    placeholderDesc: string;
+  }) {
+    setTxnType(preset.type);
+    setTxnFund(preset.fund);
+    setTxnCategory(preset.category);
+    setTxnMethod(preset.method);
+    setTxnDesc(preset.placeholderDesc);
+  }
+
   const visibleGallery = useMemo(() => {
     if (galleryFilter === 'ALL') return CAMPUS_GALLERY;
     return CAMPUS_GALLERY.filter((p) => p.category === galleryFilter);
   }, [galleryFilter]);
-
-  const matchedProgress = useMemo(() => {
-    const q = progressQuery.trim().toLowerCase();
-    if (!q) return null;
-    return (
-      progressRecords.find(
-        (r) =>
-          r.studentId.toLowerCase() === q ||
-          r.guardianPhone.replace(/\D/g, '') === q.replace(/\D/g, '') ||
-          r.studentName.toLowerCase().includes(q)
-      ) || null
-    );
-  }, [progressRecords, progressQuery]);
 
   const financials = useMemo(() => {
     const calcFund = (fundName: FundType) => {
@@ -346,10 +436,24 @@ export default function DarulArkamPortal() {
     const general = calcFund('General Fund');
     const zakat = calcFund('Zakat Fund (Restricted)');
     const lillah = calcFund('Lillah / Sadaqah Fund');
+
+    const bankDeposits = ledger
+      .filter((i) => i.type === 'BANK_DEPOSIT')
+      .reduce((a, b) => a + b.amount, 0);
+
+    const cashIn = ledger
+      .filter((i) => i.type === 'INCOME' && i.paymentMethod === 'Cash')
+      .reduce((a, b) => a + b.amount, 0);
+    const cashOut = ledger
+      .filter((i) => i.type === 'EXPENSE' && i.paymentMethod === 'Cash')
+      .reduce((a, b) => a + b.amount, 0);
+
     return {
       general,
       zakat,
       lillah,
+      bankDeposits,
+      cashInHand: cashIn - cashOut - bankDeposits,
       totalBalance: general.balance + zakat.balance + lillah.balance,
     };
   }, [ledger]);
@@ -358,72 +462,13 @@ export default function DarulArkamPortal() {
     if (
       txnType === 'EXPENSE' &&
       txnFund === 'Zakat Fund (Restricted)' &&
-      (txnCategory === 'Building & CCTV Security' ||
-        txnCategory === 'Utilities & Water Filter' ||
-        txnCategory === 'Teacher Payroll')
+      txnCategory !== 'Orphan & Poor Student Aid' &&
+      txnCategory !== 'Hifz Food & Welfare'
     ) {
-      return 'Restricted Zakat funds are reserved for Orphan & Poor Student Aid. Please select General Fund or Lillah Fund for payroll and building expenses.';
+      return 'Restricted Zakat funds are reserved for Orphan & Poor Student Aid. Switch to General Fund for salaries, mason wages, repairs, or banners.';
     }
     return '';
   }, [txnType, txnFund, txnCategory]);
-
-  function handleSmsExtract() {
-    if (!smsNote.trim()) return;
-    const text = smsNote.trim();
-    const lower = text.toLowerCase();
-
-    const amtMatch = text.match(/\b(\d{2,7})\b/);
-    if (amtMatch) setTxnAmount(amtMatch[1]);
-
-    if (lower.includes('bkash')) setTxnMethod('bKash');
-    else if (lower.includes('nagad')) setTxnMethod('Nagad');
-    else if (lower.includes('bank')) setTxnMethod('Bank Transfer');
-    else setTxnMethod('Cash');
-
-    const idMatch = text.match(/(dam-\d{4}-\d{4})/i);
-    if (idMatch) setTxnRef(idMatch[1].toUpperCase());
-
-    if (lower.includes('zakat')) {
-      setTxnFund('Zakat Fund (Restricted)');
-      if (lower.includes('aid') || lower.includes('orphan')) {
-        setTxnType('EXPENSE');
-        setTxnCategory('Orphan & Poor Student Aid');
-      } else {
-        setTxnType('INCOME');
-        setTxnCategory('Zakat Contribution');
-      }
-    } else if (lower.includes('lillah') || lower.includes('sadaqah')) {
-      setTxnFund('Lillah / Sadaqah Fund');
-      setTxnType('INCOME');
-      setTxnCategory('Lillah / Sadaqah');
-    } else if (lower.includes('salary') || lower.includes('payroll')) {
-      setTxnFund('General Fund');
-      setTxnType('EXPENSE');
-      setTxnCategory('Teacher Payroll');
-    } else if (lower.includes('water') || lower.includes('electric')) {
-      setTxnFund('General Fund');
-      setTxnType('EXPENSE');
-      setTxnCategory('Utilities & Water Filter');
-    } else {
-      setTxnFund('General Fund');
-      setTxnType('INCOME');
-      setTxnCategory('Monthly Tuition');
-    }
-
-    setTxnDesc(text);
-    setSmsNote('');
-  }
-
-  const filteredApplications = useMemo(() => {
-    if (!lookupQuery.trim()) return [];
-    const q = lookupQuery.trim().toLowerCase();
-    return applications.filter(
-      (app) =>
-        app.id.toLowerCase().includes(q) ||
-        app.phone.toLowerCase().includes(q) ||
-        app.studentName.toLowerCase().includes(q)
-    );
-  }, [applications, lookupQuery]);
 
   const filteredContacts = useMemo(() => {
     return contacts.filter((c) => {
@@ -444,152 +489,156 @@ export default function DarulArkamPortal() {
     return ledger.filter((entry) => entry.fund === ledgerFilter);
   }, [ledger, ledgerFilter]);
 
-  function handleAdmissionSubmit(e: React.FormEvent) {
+  // Browser-side Neon Managed Better Auth Sign-In & Sign-Up (via /api/auth/[...path])
+  async function handleNeonAuthSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    const newApp: StudentApplication = {
-      id: `DAM-2026-${randomNum}`,
-      studentName,
-      dateOfBirth,
-      department,
-      classLevel,
-      residentialType,
-      guardianName,
-      phone,
-      address,
-      status: 'Pending',
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setApplications((prev) => [newApp, ...prev]);
-    setSubmittedApp(newApp);
-    setStudentName('');
-    setDateOfBirth('');
-    setGuardianName('');
-    setPhone('');
-    setAddress('');
-  }
+    setAuthBusy(true);
+    setAuthErr('');
+    try {
+      const res =
+        authMode === 'signin'
+          ? await authClient.signIn.email({
+              email: authEmail.trim(),
+              password: authPassword,
+            })
+          : await authClient.signUp.email({
+              name: authName.trim() || 'Madrasha Staff',
+              email: authEmail.trim(),
+              password: authPassword,
+            });
 
-  function handleUnlockStaff(e: React.FormEvent) {
-    e.preventDefault();
-    if (pinInput === STAFF_PIN) {
-      setIsStaffUnlocked(true);
-      setPinError('');
-    } else {
-      setPinError('Incorrect PIN. Starter PIN is 2001.');
+      if (res.error) {
+        setAuthErr(res.error.message || 'Could not authenticate. Check email & password.');
+      } else {
+        setAuthPassword('');
+        setShowLoginModal(false);
+        await refreshStaffWorkspace();
+        if (activeTab === 'overview') {
+          switchTab('accounting');
+        }
+      }
+    } catch (err) {
+      setAuthErr(err instanceof Error ? err.message : 'Authentication request failed');
+    } finally {
+      setAuthBusy(false);
     }
   }
 
-  function handleTeacherProgressUpdate(e: React.FormEvent) {
+  async function handleSignOut() {
+    await authClient.signOut();
+    setIsSignedIn(false);
+    setIsAuthorizedStaff(false);
+    setStaffEmail(null);
+  }
+
+  async function handleAdmissionSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const parasNum = Math.max(0, Math.min(30, Number(editParas) || 0));
-    setProgressRecords((prev) =>
-      prev.map((rec) => {
-        if (rec.studentId !== editStudentId) return rec;
-        return {
-          ...rec,
-          completedParas: parasNum,
-          currentPara: Math.min(30, parasNum + 1),
-          sabaqToday: editSabaq.trim() || rec.sabaqToday,
-          teacherNote: editNote.trim() || rec.teacherNote,
-          updatedAt: new Date().toISOString().split('T')[0],
-        };
-      })
-    );
-    setProgressQuery(editStudentId);
+    setSubmittingAdmission(true);
+    setDbError(null);
+    try {
+      const created = await submitAdmissionAction({
+        studentName,
+        dateOfBirth,
+        department,
+        classLevel,
+        residentialType,
+        guardianName,
+        phone,
+        guardianEmail,
+        address,
+      });
+      setSubmittedApp(created);
+      setStudentName('');
+      setDateOfBirth('');
+      setGuardianName('');
+      setPhone('');
+      setGuardianEmail('');
+      setAddress('');
+      if (isAuthorizedStaff) await refreshStaffWorkspace();
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : 'Could not submit application');
+    } finally {
+      setSubmittingAdmission(false);
+    }
+  }
+
+  async function handleTeacherProgressUpdate(e: React.FormEvent) {
+    e.preventDefault();
+    await updateStudentProgressAction({
+      studentId: editStudentId,
+      completedParas: Number(editParas) || 0,
+      sabaqToday: editSabaq,
+      teacherNote: editNote,
+    });
     setEditSabaq('');
     setEditNote('');
     setProgressSavedToast(true);
     setTimeout(() => setProgressSavedToast(false), 3000);
+    await refreshStaffWorkspace();
+    const updated = await lookupStudentProgressAction(editStudentId);
+    setMatchedProgress(updated);
+    setProgressQuery(editStudentId);
   }
 
-  function updateApplicationStatus(id: string, status: AdmissionStatus) {
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id !== id) return app;
-        if (status === 'Enrolled') {
-          const existsInDir = contacts.some(
-            (c) => c.phone === app.phone && c.name === app.studentName
-          );
-          if (!existsInDir) {
-            setContacts((prevContacts) => [
-              {
-                id: `DIR-${Math.floor(100 + Math.random() * 900)}`,
-                name: app.studentName,
-                role: 'Student & Parent',
-                departmentOrClass: `${app.classLevel} (${app.residentialType})`,
-                guardianOrTitle: `Guardian: ${app.guardianName}`,
-                phone: app.phone,
-                address: app.address,
-              },
-              ...prevContacts,
-            ]);
-          }
-        }
-        return { ...app, status };
-      })
-    );
+  async function handleUpdateAppStatus(id: string, status: AdmissionStatus) {
+    await updateApplicationStatusAction(id, status);
+    await refreshStaffWorkspace();
   }
 
-  function handleAddContact(e: React.FormEvent) {
+  async function handleAddContact(e: React.FormEvent) {
     e.preventDefault();
-    setContacts((prev) => [
-      {
-        id: `DIR-${Math.floor(100 + Math.random() * 900)}`,
-        name: newContactName,
-        role: newContactRole,
-        departmentOrClass: newContactDept,
-        guardianOrTitle: newContactGuardian,
-        phone: newContactPhone,
-        address: newContactAddress || 'Chattogram',
-      },
-      ...prev,
-    ]);
+    await addContactAction({
+      name: newContactName,
+      role: newContactRole,
+      departmentOrClass: newContactDept,
+      guardianOrTitle: newContactGuardian,
+      phone: newContactPhone,
+      address: newContactAddress || 'Chattogram',
+    });
     setNewContactName('');
     setNewContactDept('');
     setNewContactGuardian('');
     setNewContactPhone('');
     setNewContactAddress('');
     setShowAddContact(false);
+    await refreshStaffWorkspace();
   }
 
-  function handleAddLedgerEntry(e: React.FormEvent) {
+  async function handleAddLedgerEntry(e: React.FormEvent) {
     e.preventDefault();
     if (zakatComplianceWarning) return;
     const numericAmount = Number(txnAmount);
     if (!numericAmount || numericAmount <= 0) return;
 
-    const newEntry: LedgerEntry = {
-      id: `TXN-${Math.floor(1000 + Math.random() * 9000)}`,
-      date: new Date().toISOString().split('T')[0],
-      type: txnType,
-      fund: txnFund,
-      category: txnCategory,
-      description: txnDesc,
-      studentOrPayeeId: txnRef || undefined,
-      amount: numericAmount,
-      paymentMethod: txnMethod,
-    };
-
-    setLedger((prev) => [newEntry, ...prev]);
-    setTxnDesc('');
-    setTxnRef('');
-    setTxnAmount('');
-    if (txnType === 'INCOME') setActiveReceipt(newEntry);
+    setSavingVoucher(true);
+    try {
+      const created = await addLedgerEntryAction({
+        type: txnType,
+        fund: txnFund,
+        category: txnCategory,
+        description: txnDesc,
+        studentOrPayeeId: txnRef || undefined,
+        amount: numericAmount,
+        paymentMethod: txnMethod,
+      });
+      setTxnDesc('');
+      setTxnRef('');
+      setTxnAmount('');
+      setActiveReceipt(created);
+      await refreshStaffWorkspace();
+    } finally {
+      setSavingVoucher(false);
+    }
   }
 
-  function handleFeedbackSubmit(e: React.FormEvent) {
+  async function handleFeedbackSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!fbMessage.trim()) return;
-    setFeedbackList((prev) => [
-      {
-        id: `FDB-${Math.floor(100 + Math.random() * 900)}`,
-        authorName: fbName.trim() || 'Parent / Well-Wisher',
-        relation: fbRelation,
-        message: fbMessage.trim(),
-        createdAt: new Date().toISOString().split('T')[0],
-      },
-      ...prev,
-    ]);
+    await submitFeedbackAction({
+      authorName: fbName,
+      relation: 'Parent',
+      message: fbMessage,
+    });
     setFbName('');
     setFbMessage('');
     setFbSent(true);
@@ -611,45 +660,37 @@ export default function DarulArkamPortal() {
       r.paymentMethod,
       r.amount,
     ]);
-    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const csv =
+      'data:text/csv;charset=utf-8,' +
+      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const link = document.createElement('a');
     link.setAttribute('href', encodeURI(csv));
-    link.setAttribute('download', `darul_arkam_ledger.csv`);
+    link.setAttribute('download', `darul_arkam_monthly_accounts.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   }
 
-  const renderPinGate = (title: string) => (
-    <div className="max-w-sm w-full mx-auto frosted-card rounded-2xl p-6 sm:p-7 text-center space-y-5 my-8">
-      <div className="w-12 h-12 rounded-xl bg-[#0B2545] text-white mx-auto flex items-center justify-center">
-        <Lock className="w-5 h-5" />
-      </div>
-      <div>
-        <h2 className="text-xl font-bold text-[#0F172A]">{title}</h2>
-        <p className="text-xs text-slate-600 mt-1">
-          Authorized staff access • Starter PIN: <strong>2001</strong>
-        </p>
-      </div>
-      <form onSubmit={handleUnlockStaff} className="space-y-3">
-        <input
-          type="password"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxLength={8}
-          value={pinInput}
-          onChange={(e) => setPinInput(e.target.value)}
-          placeholder="••••"
-          className="w-full text-center tracking-[0.5em] text-2xl font-mono rounded-xl bg-white border border-slate-300 px-4 py-3 text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-        />
-        {pinError && <p className="text-xs text-red-600 font-semibold">{pinError}</p>}
-        <button
-          type="submit"
-          className="w-full bg-[#0B2545] hover:bg-[#133B6E] text-white font-bold py-3.5 rounded-xl transition cursor-pointer"
-        >
-          Sign In
-        </button>
-      </form>
+  const renderAuthFormContent = (title: string) => (
+    <StaffAuthBox
+      title={title}
+      staffLoading={staffLoading}
+      isSignedIn={isSignedIn}
+      staffEmail={staffEmail}
+      onAuthenticated={async () => {
+        setShowLoginModal(false);
+        await refreshStaffWorkspace();
+        if (activeTab === 'overview') {
+          switchTab('accounting');
+        }
+      }}
+      onSignOut={handleSignOut}
+    />
+  );
+
+  const renderNeonAuthGate = (title: string) => (
+    <div className="max-w-md w-full mx-auto frosted-card rounded-2xl p-6 sm:p-8 my-8">
+      {renderAuthFormContent(title)}
     </div>
   );
 
@@ -675,7 +716,7 @@ export default function DarulArkamPortal() {
         </div>
       </div>
 
-      {/* Compact Mobile-Safe Sticky Header */}
+      {/* Compact Mobile-Safe Sticky Header with Visible Staff Login Button */}
       <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-xl border-b border-slate-200/90 no-print">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
           <button
@@ -704,7 +745,6 @@ export default function DarulArkamPortal() {
             </div>
           </button>
 
-          {/* Desktop Navigation */}
           <nav aria-label="Primary" className="hidden lg:flex items-center gap-1 shrink-0">
             {[
               { id: 'overview' as const, label: 'Campus & Programs' },
@@ -730,32 +770,62 @@ export default function DarulArkamPortal() {
             })}
           </nav>
 
-          {/* Mobile-Safe Call & Apply Buttons */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => setShowCallSheet(true)}
               aria-label="Call Madrasha"
-              className="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B2545] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="p-2.5 sm:px-3 sm:py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-[#0B2545] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <PhoneCall className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#1D4ED8]" />
               <span className="hidden sm:inline">Call</span>
             </button>
             <button
               onClick={() => switchTab('admissions')}
-              className="px-3 sm:px-4 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+              className="px-3 sm:px-3.5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-bold shadow-xs transition cursor-pointer"
             >
               Apply
             </button>
+            {!isSignedIn ? (
+              <button
+                type="button"
+                onClick={() => setShowLoginModal(true)}
+                className="p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#0B2545] hover:bg-[#133B6E] text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <LogIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                <span className="hidden sm:inline">Staff Login</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title={`Signed in as ${staffEmail || 'Staff'} — Click to sign out`}
+                className="p-2.5 sm:px-3 sm:py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[#0B2545] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#1D4ED8]" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full min-w-0 mx-auto px-3.5 sm:px-6 pt-5 sm:pt-10">
+      <main className={`flex-1 max-w-6xl w-full min-w-0 mx-auto px-3.5 sm:px-6 pt-5 sm:pt-10 ${activeReceipt ? "no-print" : ""}`}>
+        {dbError && (
+          <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex items-center justify-between gap-2">
+            <span>{dbError}</span>
+            <button
+              onClick={() => setDbError(null)}
+              className="font-bold underline shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* ================= TAB 1: CAMPUS & PROGRAMS ================= */}
         {activeTab === 'overview' && (
           <div className="space-y-10 sm:space-y-16 min-w-0">
-            {/* Hero Section */}
             <section className="grid lg:grid-cols-12 gap-6 sm:gap-10 items-center min-w-0">
               <div className="lg:col-span-6 space-y-4 sm:space-y-5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -820,7 +890,6 @@ export default function DarulArkamPortal() {
                 </div>
               </div>
 
-              {/* Right Column: Real Campus Photo Switcher */}
               <div className="lg:col-span-6 space-y-2.5 min-w-0">
                 <PhotoCard
                   photo={heroSlides[heroPhotoIdx]}
@@ -850,7 +919,7 @@ export default function DarulArkamPortal() {
               </div>
             </section>
 
-            {/* Leadership & Faculty Section (New Uploaded Photos) */}
+            {/* Leadership & Faculty */}
             <section aria-labelledby="leadership-heading" className="space-y-4 sm:space-y-5 min-w-0">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
@@ -865,12 +934,11 @@ export default function DarulArkamPortal() {
               </div>
 
               <div className="grid md:grid-cols-12 gap-4 sm:gap-5 min-w-0">
-                {/* Principal / Head Teacher Card */}
                 <div className="md:col-span-5 frosted-card rounded-2xl overflow-hidden flex flex-col min-w-0">
                   <div className="h-64 sm:h-72 bg-slate-100 overflow-hidden">
                     <img
                       src="/images/head-or-principal-of-madrasha.jpg"
-                      alt="Principal and Head Teacher of Darul Arkam Madrasha"
+                      alt="Head Teacher of Darul Arkam Madrasha"
                       loading="lazy"
                       className="w-full h-full object-cover object-top"
                     />
@@ -878,17 +946,17 @@ export default function DarulArkamPortal() {
                   <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
                     <div>
                       <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-blue-50 text-[#1D4ED8] border border-blue-100">
-                        Principal / Head Teacher (<span className="font-bengali">প্রধান শিক্ষক</span>)
+                        Government Head Teacher & Head Teacher
                       </span>
                       <h3 className="text-lg font-extrabold text-[#0B2545] mt-2">
-                        Academic Leadership Desk
+                        Academic & Campus Leadership
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-1">
-                        Overseeing Noorani & Bangladesh Madrasah Education Board instruction, student discipline, and scholarship readiness at Saikat Bhaban.
+                        Leading classroom teaching, monthly accounting oversight, faculty coordination, and campus care at Saikat Bhaban.
                       </p>
                     </div>
                     <div className="pt-3 border-t border-slate-200 flex items-center justify-between text-xs">
-                      <span className="text-slate-500">Direct Contact</span>
+                      <span className="text-slate-500">Head Teacher Desk</span>
                       <a
                         href="tel:01873636336"
                         className="font-mono font-bold text-[#0B2545] hover:underline"
@@ -899,7 +967,6 @@ export default function DarulArkamPortal() {
                   </div>
                 </div>
 
-                {/* Faculty & Teachers Group Card */}
                 <div className="md:col-span-7 frosted-card rounded-2xl overflow-hidden flex flex-col min-w-0">
                   <div className="h-64 sm:h-72 bg-slate-100 overflow-hidden">
                     <img
@@ -984,9 +1051,7 @@ export default function DarulArkamPortal() {
 
                     <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200 text-xs">
                       <span className="text-slate-600 font-medium truncate">{dept.shiftEn}</span>
-                      <span className="font-bold text-[#0B2545] shrink-0">
-                        Details →
-                      </span>
+                      <span className="font-bold text-[#0B2545] shrink-0">Details →</span>
                     </div>
                   </button>
                 ))}
@@ -1146,7 +1211,7 @@ export default function DarulArkamPortal() {
           </div>
         )}
 
-        {/* ================= TAB 2: STUDENT PROGRESS & 30-PARA PORTAL ================= */}
+        {/* ================= TAB 2: STUDENT PROGRESS ================= */}
         {activeTab === 'progress' && (
           <div className="space-y-5 sm:space-y-6 min-w-0">
             <div className="frosted-card rounded-2xl p-4 sm:p-8 space-y-4 min-w-0">
@@ -1187,171 +1252,178 @@ export default function DarulArkamPortal() {
               </div>
             </div>
 
-            {matchedProgress && (
-              <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
-                <div className="lg:col-span-7 space-y-5 sm:space-y-6 min-w-0">
-                  <div className="navy-card text-white rounded-2xl p-5 sm:p-8 space-y-5 min-w-0">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="font-mono text-xs font-bold bg-white/15 px-3 py-1 rounded-md text-blue-100">
-                          {matchedProgress.studentId}
-                        </span>
-                        <h3 className="text-xl sm:text-2xl font-extrabold mt-2">
-                          {matchedProgress.studentName}
-                        </h3>
-                        <p className="text-xs text-blue-100 mt-0.5">
-                          {matchedProgress.classLevel} • {matchedProgress.department}
-                        </p>
-                      </div>
-                      <div className="bg-white/10 rounded-xl px-3.5 py-2 text-center border border-white/15 shrink-0">
-                        <span className="text-[10px] uppercase text-blue-200 block">
-                          Attendance
-                        </span>
-                        <strong className="text-xl sm:text-2xl font-extrabold text-white font-mono">
-                          {matchedProgress.attendancePct}%
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div className="grid sm:grid-cols-3 gap-2.5 sm:gap-3">
-                      {[
-                        { label: 'Current Sabaq', val: matchedProgress.sabaqToday },
-                        { label: 'Recent Sabqi', val: matchedProgress.sabqiStatus },
-                        { label: 'Amukhata Revision', val: matchedProgress.amukhataStatus },
-                      ].map((box) => (
-                        <div
-                          key={box.label}
-                          className="bg-white/10 rounded-xl p-3.5 border border-white/15 min-w-0"
-                        >
-                          <span className="text-[11px] font-bold text-blue-200">
-                            {box.label}
+            {progressSearching ? (
+              <div className="py-10 flex items-center justify-center gap-2 text-sm text-slate-600">
+                <Loader2 className="w-4 h-4 animate-spin text-[#1D4ED8]" />
+                <span>Looking up student record...</span>
+              </div>
+            ) : (
+              matchedProgress && (
+                <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 min-w-0">
+                  <div className="lg:col-span-7 space-y-5 sm:space-y-6 min-w-0">
+                    <div className="navy-card text-white rounded-2xl p-5 sm:p-8 space-y-5 min-w-0">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="font-mono text-xs font-bold bg-white/15 px-3 py-1 rounded-md text-blue-100">
+                            {matchedProgress.studentId}
                           </span>
-                          <p className="text-xs text-white mt-1 leading-relaxed">{box.val}</p>
+                          <h3 className="text-xl sm:text-2xl font-extrabold mt-2">
+                            {matchedProgress.studentName}
+                          </h3>
+                          <p className="text-xs text-blue-100 mt-0.5">
+                            {matchedProgress.classLevel} • {matchedProgress.department}
+                          </p>
                         </div>
-                      ))}
-                    </div>
-                  </div>
+                        <div className="bg-white/10 rounded-xl px-3.5 py-2 text-center border border-white/15 shrink-0">
+                          <span className="text-[10px] uppercase text-blue-200 block">
+                            Attendance
+                          </span>
+                          <strong className="text-xl sm:text-2xl font-extrabold text-white font-mono">
+                            {matchedProgress.attendancePct}%
+                          </strong>
+                        </div>
+                      </div>
 
-                  <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="font-extrabold text-[#0B2545] text-sm sm:text-base">
-                        30-Para Completion ({matchedProgress.completedParas} / 30)
-                      </h4>
-                      <span className="text-xs font-mono font-bold text-[#1D4ED8] bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
-                        Para {matchedProgress.currentPara}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2">
-                      {Array.from({ length: 30 }, (_, idx) => {
-                        const p = idx + 1;
-                        const done = p <= matchedProgress.completedParas;
-                        const curr = p === matchedProgress.currentPara;
-                        return (
+                      <div className="grid sm:grid-cols-3 gap-2.5 sm:gap-3">
+                        {[
+                          { label: 'Current Sabaq', val: matchedProgress.sabaqToday },
+                          { label: 'Recent Sabqi', val: matchedProgress.sabqiStatus },
+                          { label: 'Amukhata Revision', val: matchedProgress.amukhataStatus },
+                        ].map((box) => (
                           <div
-                            key={p}
-                            className={`h-10 rounded-lg flex items-center justify-center font-mono text-xs font-bold border ${
-                              done
-                                ? 'bg-[#0B2545] text-white border-[#0B2545]'
-                                : curr
-                                ? 'bg-blue-100 text-[#0B2545] border-[#1D4ED8] ring-2 ring-blue-400'
-                                : 'bg-slate-50 text-slate-500 border-slate-200'
-                            }`}
+                            key={box.label}
+                            className="bg-white/10 rounded-xl p-3.5 border border-white/15 min-w-0"
                           >
-                            {p}
+                            <span className="text-[11px] font-bold text-blue-200">
+                              {box.label}
+                            </span>
+                            <p className="text-xs text-white mt-1 leading-relaxed">{box.val}</p>
                           </div>
-                        );
-                      })}
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-extrabold text-[#0B2545] text-sm sm:text-base">
+                          30-Para Completion ({matchedProgress.completedParas} / 30)
+                        </h4>
+                        <span className="text-xs font-mono font-bold text-[#1D4ED8] bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
+                          Para {matchedProgress.currentPara}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2">
+                        {Array.from({ length: 30 }, (_, idx) => {
+                          const p = idx + 1;
+                          const done = p <= matchedProgress.completedParas;
+                          const curr = p === matchedProgress.currentPara;
+                          return (
+                            <div
+                              key={p}
+                              className={`h-10 rounded-lg flex items-center justify-center font-mono text-xs font-bold border ${
+                                done
+                                  ? 'bg-[#0B2545] text-white border-[#0B2545]'
+                                  : curr
+                                  ? 'bg-blue-100 text-[#0B2545] border-[#1D4ED8] ring-2 ring-blue-400'
+                                  : 'bg-slate-50 text-slate-500 border-slate-200'
+                              }`}
+                            >
+                              {p}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="lg:col-span-5 space-y-5 sm:space-y-6 min-w-0">
-                  <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
-                    <h4 className="font-extrabold text-[#0B2545]">Subject Evaluations</h4>
-                    <div className="space-y-3.5">
-                      {matchedProgress.subjects.map((sub, i) => (
-                        <div key={i} className="space-y-1">
-                          <div className="flex justify-between gap-2 text-xs font-bold">
-                            <span className="text-slate-800 truncate">{sub.subject}</span>
-                            <span className="text-[#1D4ED8] shrink-0">{sub.scorePct}%</span>
+                  <div className="lg:col-span-5 space-y-5 sm:space-y-6 min-w-0">
+                    <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
+                      <h4 className="font-extrabold text-[#0B2545]">Subject Evaluations</h4>
+                      <div className="space-y-3.5">
+                        {matchedProgress.subjects.map((sub, i) => (
+                          <div key={i} className="space-y-1">
+                            <div className="flex justify-between gap-2 text-xs font-bold">
+                              <span className="text-slate-800 truncate">{sub.subject}</span>
+                              <span className="text-[#1D4ED8] shrink-0">{sub.scorePct}%</span>
+                            </div>
+                            <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                              <div
+                                style={{ width: `${sub.scorePct}%` }}
+                                className="h-full bg-[#1D4ED8] rounded-full"
+                              />
+                            </div>
                           </div>
-                          <div className="h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                            <div
-                              style={{ width: `${sub.scorePct}%` }}
-                              className="h-full bg-[#1D4ED8] rounded-full"
+                        ))}
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                        <span className="font-bold text-[#0B2545] block mb-1">
+                          Class Teacher Remark ({matchedProgress.updatedAt})
+                        </span>
+                        {matchedProgress.teacherNote}
+                      </div>
+                    </div>
+
+                    {isAuthorizedStaff && (
+                      <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-3 min-w-0">
+                        <h4 className="font-extrabold text-[#0B2545] text-sm">
+                          Record Daily Lesson Update
+                        </h4>
+                        {progressSavedToast && (
+                          <p className="text-xs font-bold text-blue-700">Saved to Neon.</p>
+                        )}
+                        <form onSubmit={handleTeacherProgressUpdate} className="space-y-2.5">
+                          <div className="grid grid-cols-2 gap-2">
+                            <select
+                              value={editStudentId}
+                              onChange={(e) => setEditStudentId(e.target.value)}
+                              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-sm"
+                            >
+                              {progressRecords.map((r) => (
+                                <option key={r.studentId} value={r.studentId}>
+                                  {r.studentName}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min="0"
+                              max="30"
+                              value={editParas}
+                              onChange={(e) => setEditParas(e.target.value)}
+                              placeholder="Paras"
+                              className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base font-mono"
                             />
                           </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
-                      <span className="font-bold text-[#0B2545] block mb-1">
-                        Class Teacher Remark ({matchedProgress.updatedAt})
-                      </span>
-                      {matchedProgress.teacherNote}
-                    </div>
-                  </div>
-
-                  {isStaffUnlocked && (
-                    <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-3 min-w-0">
-                      <h4 className="font-extrabold text-[#0B2545] text-sm">
-                        Record Daily Lesson Update
-                      </h4>
-                      {progressSavedToast && (
-                        <p className="text-xs font-bold text-blue-700">Update saved.</p>
-                      )}
-                      <form onSubmit={handleTeacherProgressUpdate} className="space-y-2.5">
-                        <div className="grid grid-cols-2 gap-2">
-                          <select
-                            value={editStudentId}
-                            onChange={(e) => setEditStudentId(e.target.value)}
-                            className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-sm"
-                          >
-                            {progressRecords.map((r) => (
-                              <option key={r.studentId} value={r.studentId}>
-                                {r.studentName}
-                              </option>
-                            ))}
-                          </select>
                           <input
-                            type="number"
-                            min="0"
-                            max="30"
-                            value={editParas}
-                            onChange={(e) => setEditParas(e.target.value)}
-                            placeholder="Paras"
-                            className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base font-mono"
+                            value={editSabaq}
+                            onChange={(e) => setEditSabaq(e.target.value)}
+                            placeholder="Today's Sabaq / Lesson..."
+                            className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base"
                           />
-                        </div>
-                        <input
-                          value={editSabaq}
-                          onChange={(e) => setEditSabaq(e.target.value)}
-                          placeholder="Today's Sabaq / Lesson..."
-                          className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base"
-                        />
-                        <input
-                          value={editNote}
-                          onChange={(e) => setEditNote(e.target.value)}
-                          placeholder="Teacher note for guardian..."
-                          className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base"
-                        />
-                        <button
-                          type="submit"
-                          className="w-full bg-[#0B2545] text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer"
-                        >
-                          Save Update
-                        </button>
-                      </form>
-                    </div>
-                  )}
+                          <input
+                            value={editNote}
+                            onChange={(e) => setEditNote(e.target.value)}
+                            placeholder="Teacher note for guardian..."
+                            className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base"
+                          />
+                          <button
+                            type="submit"
+                            className="w-full bg-[#0B2545] text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer"
+                          >
+                            Save Update
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )
             )}
           </div>
         )}
 
-        {/* ================= TAB 3: ADMISSIONS + OFFICIAL NOTICE POSTER ================= */}
+        {/* ================= TAB 3: ADMISSIONS ================= */}
         {activeTab === 'admissions' && (
           <div className="grid lg:grid-cols-12 gap-5 sm:gap-8 min-w-0">
             <div className="lg:col-span-7 frosted-card rounded-2xl p-4 sm:p-8 space-y-5 min-w-0">
@@ -1368,7 +1440,7 @@ export default function DarulArkamPortal() {
                 <div className="p-4 sm:p-5 rounded-xl bg-[#0B2545] text-white space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-blue-200">
-                      Application Submitted
+                      Saved to Database
                     </span>
                     <button
                       onClick={() => window.print()}
@@ -1398,7 +1470,7 @@ export default function DarulArkamPortal() {
                       value={studentName}
                       onChange={(e) => setStudentName(e.target.value)}
                       placeholder="Full Name"
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base"
                     />
                   </div>
                   <div className="min-w-0">
@@ -1410,7 +1482,7 @@ export default function DarulArkamPortal() {
                       required
                       value={dateOfBirth}
                       onChange={(e) => setDateOfBirth(e.target.value)}
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base"
                     />
                   </div>
                 </div>
@@ -1481,7 +1553,7 @@ export default function DarulArkamPortal() {
                       value={guardianName}
                       onChange={(e) => setGuardianName(e.target.value)}
                       placeholder="Father or Mother Name"
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base"
                     />
                   </div>
                   <div className="min-w-0">
@@ -1495,35 +1567,49 @@ export default function DarulArkamPortal() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="018XXXXXXXX"
-                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base font-mono focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base font-mono"
                     />
                   </div>
                 </div>
 
-                <div className="min-w-0">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Present Address *
-                  </label>
-                  <input
-                    required
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="House, Lane, Area, Chattogram"
-                    className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-                  />
+                <div className="grid sm:grid-cols-2 gap-3.5">
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Email (Optional — for confirmation slip)
+                    </label>
+                    <input
+                      type="email"
+                      value={guardianEmail}
+                      onChange={(e) => setGuardianEmail(e.target.value)}
+                      placeholder="parent@email.com"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Present Address *
+                    </label>
+                    <input
+                      required
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="House, Lane, Area, Chattogram"
+                      className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base"
+                    />
+                  </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-[#0B2545] hover:bg-[#133B6E] text-white font-bold py-4 rounded-xl shadow-xs transition cursor-pointer text-base"
+                  disabled={submittingAdmission}
+                  className="w-full bg-[#0B2545] hover:bg-[#133B6E] disabled:bg-slate-400 text-white font-bold py-4 rounded-xl shadow-xs transition cursor-pointer text-base"
                 >
-                  Submit Admission Form
+                  {submittingAdmission ? 'Submitting...' : 'Submit Admission Form'}
                 </button>
               </form>
             </div>
 
             <div className="lg:col-span-5 space-y-5 min-w-0">
-              {/* Official Admission Banner Card (Tap to Zoom / Download for WhatsApp) */}
               <div className="frosted-card rounded-2xl p-4 sm:p-5 space-y-3 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -1555,9 +1641,6 @@ export default function DarulArkamPortal() {
                     className="w-full h-auto object-contain"
                   />
                 </button>
-                <p className="text-[11px] text-slate-500 text-center">
-                  Tap poster to enlarge or save to share with family on WhatsApp.
-                </p>
               </div>
 
               <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
@@ -1569,16 +1652,16 @@ export default function DarulArkamPortal() {
                   <input
                     value={lookupQuery}
                     onChange={(e) => setLookupQuery(e.target.value)}
-                    placeholder="Application ID or Mobile..."
+                    placeholder="Exact ID (DAM-2026-1041) or Mobile..."
                     className="w-full rounded-xl bg-white border border-slate-300 pl-10 pr-4 py-3 text-base"
                   />
                 </div>
                 {lookupQuery.trim() !== '' && (
                   <div className="space-y-2.5">
-                    {filteredApplications.length === 0 ? (
+                    {lookupResults.length === 0 ? (
                       <p className="text-xs text-slate-600">No matching application found.</p>
                     ) : (
-                      filteredApplications.map((app) => (
+                      lookupResults.map((app) => (
                         <div
                           key={app.id}
                           className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
@@ -1605,11 +1688,11 @@ export default function DarulArkamPortal() {
           </div>
         )}
 
-        {/* ================= TAB 4: CONTACT DIRECTORY ================= */}
+        {/* ================= TAB 4: NEON-PROTECTED CONTACT DIRECTORY ================= */}
         {activeTab === 'directory' && (
           <div className="min-w-0">
-            {!isStaffUnlocked ? (
-              renderPinGate('Staff, Student & Parent Directory')
+            {!isAuthorizedStaff ? (
+              renderNeonAuthGate('Staff, Student & Parent Directory')
             ) : (
               <div className="space-y-5 sm:space-y-6 min-w-0">
                 <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
@@ -1637,8 +1720,12 @@ export default function DarulArkamPortal() {
                         className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base bg-white"
                       >
                         <option value="Student & Parent">Student & Parent</option>
+                        <option value="Government Head Teacher">Government Head Teacher</option>
+                        <option value="Head Teacher">Head Teacher</option>
                         <option value="Teacher / Faculty">Teacher / Faculty</option>
-                        <option value="Administration">Administration</option>
+                        <option value="Office / Computer Operator">
+                          Office / Computer Operator
+                        </option>
                       </select>
                       <input
                         required
@@ -1690,21 +1777,28 @@ export default function DarulArkamPortal() {
                     </div>
                     <div className="w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar">
                       <div className="flex gap-1.5 w-max">
-                        {(['ALL', 'Student & Parent', 'Teacher / Faculty', 'Administration'] as const).map(
-                          (r) => (
-                            <button
-                              key={r}
-                              onClick={() => setRoleFilter(r)}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer border ${
-                                roleFilter === r
-                                  ? 'bg-[#0B2545] text-white border-[#0B2545]'
-                                  : 'bg-white text-slate-700 border-slate-200'
-                              }`}
-                            >
-                              {r === 'ALL' ? 'All' : r.split(' ')[0]}
-                            </button>
-                          )
-                        )}
+                        {(
+                          [
+                            'ALL',
+                            'Student & Parent',
+                            'Government Head Teacher',
+                            'Head Teacher',
+                            'Teacher / Faculty',
+                            'Office / Computer Operator',
+                          ] as const
+                        ).map((r) => (
+                          <button
+                            key={r}
+                            onClick={() => setRoleFilter(r)}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer border ${
+                              roleFilter === r
+                                ? 'bg-[#0B2545] text-white border-[#0B2545]'
+                                : 'bg-white text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {r === 'ALL' ? 'All' : r}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -1754,301 +1848,24 @@ export default function DarulArkamPortal() {
           </div>
         )}
 
-        {/* ================= TAB 5: HALAL FUND ACCOUNTING ================= */}
+        {/* ================= TAB 5: OPERATOR-FRIENDLY HALAL ACCOUNTS & OFFICE ================= */}
         {activeTab === 'accounting' && (
           <div className="min-w-0">
-            {!isStaffUnlocked ? (
-              renderPinGate('Madrasha Accounts & Ledger')
+            {!isAuthorizedStaff ? (
+              renderNeonAuthGate('Madrasha Accounts & Office Portal')
             ) : (
-              <div className="space-y-5 sm:space-y-6 min-w-0">
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 min-w-0">
-                  <div className="frosted-card rounded-2xl p-5 min-w-0">
-                    <span className="text-xs font-bold text-slate-600">GENERAL FUND</span>
-                    <p className="text-2xl font-extrabold text-[#0F172A] font-mono mt-1">
-                      ৳{financials.general.balance.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="frosted-card rounded-2xl p-5 border-blue-300 min-w-0">
-                    <span className="text-xs font-bold text-[#1D4ED8] flex items-center justify-between gap-2">
-                      <span>ZAKAT (RESTRICTED)</span>
-                      <ShieldCheck className="w-4 h-4 shrink-0" />
-                    </span>
-                    <p className="text-2xl font-extrabold text-[#0B2545] font-mono mt-1">
-                      ৳{financials.zakat.balance.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="frosted-card rounded-2xl p-5 min-w-0">
-                    <span className="text-xs font-bold text-slate-600">LILLAH / SADAQAH</span>
-                    <p className="text-2xl font-extrabold text-[#0F172A] font-mono mt-1">
-                      ৳{financials.lillah.balance.toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="navy-card text-white rounded-2xl p-5 min-w-0">
-                    <span className="text-xs font-bold text-blue-200">TOTAL BALANCE</span>
-                    <p className="text-2xl font-extrabold text-white font-mono mt-1">
-                      ৳{financials.totalBalance.toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid lg:grid-cols-12 gap-5 sm:gap-6 no-print min-w-0">
-                  <div className="lg:col-span-5 frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
-                    <h3 className="font-extrabold text-[#0B2545]">Record Voucher</h3>
-
-                    <div className="flex gap-2 min-w-0">
-                      <input
-                        value={smsNote}
-                        onChange={(e) => setSmsNote(e.target.value)}
-                        placeholder="Quick entry from bKash/Nagad SMS..."
-                        className="flex-1 min-w-0 rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-base"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSmsExtract}
-                        className="px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 text-[#0B2545] font-bold text-xs shrink-0 cursor-pointer"
-                      >
-                        Fill
-                      </button>
-                    </div>
-
-                    <form onSubmit={handleAddLedgerEntry} className="space-y-3 min-w-0">
-                      <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-bold border border-slate-200">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTxnType('INCOME');
-                            setTxnCategory('Monthly Tuition');
-                          }}
-                          className={`py-2.5 rounded-lg cursor-pointer ${
-                            txnType === 'INCOME'
-                              ? 'bg-[#0B2545] text-white'
-                              : 'text-slate-700'
-                          }`}
-                        >
-                          + Receipt / Income
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTxnType('EXPENSE');
-                            setTxnCategory('Teacher Payroll');
-                          }}
-                          className={`py-2.5 rounded-lg cursor-pointer ${
-                            txnType === 'EXPENSE'
-                              ? 'bg-red-700 text-white'
-                              : 'text-slate-700'
-                          }`}
-                        >
-                          − Expense / Aid
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <select
-                          value={txnFund}
-                          onChange={(e) => setTxnFund(e.target.value as FundType)}
-                          className="w-full rounded-xl bg-white border border-slate-300 px-3 py-3 text-base"
-                        >
-                          <option value="General Fund">General Fund</option>
-                          <option value="Zakat Fund (Restricted)">Zakat Fund</option>
-                          <option value="Lillah / Sadaqah Fund">Lillah Fund</option>
-                        </select>
-
-                        <select
-                          value={txnCategory}
-                          onChange={(e) =>
-                            setTxnCategory(e.target.value as TransactionCategory)
-                          }
-                          className="w-full rounded-xl bg-white border border-slate-300 px-3 py-3 text-base"
-                        >
-                          {txnType === 'INCOME' ? (
-                            <>
-                              <option value="Monthly Tuition">Monthly Tuition</option>
-                              <option value="Admission Fee">Admission Fee</option>
-                              <option value="Hifzkhana Boarding">Hifz Boarding</option>
-                              <option value="Zakat Contribution">Zakat</option>
-                              <option value="Lillah / Sadaqah">Lillah / Sadaqah</option>
-                            </>
-                          ) : (
-                            <>
-                              <option value="Orphan & Poor Student Aid">Orphan/Poor Aid</option>
-                              <option value="Hifz Food & Welfare">Hifz Food</option>
-                              <option value="Teacher Payroll">Teacher Payroll</option>
-                              <option value="Utilities & Water Filter">Utilities & Water</option>
-                              <option value="Building & CCTV Security">Building & CCTV</option>
-                            </>
-                          )}
-                        </select>
-                      </div>
-
-                      {zakatComplianceWarning && (
-                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-400 text-xs text-amber-950 flex gap-2">
-                          <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-                          <span>{zakatComplianceWarning}</span>
-                        </div>
-                      )}
-
-                      <input
-                        required
-                        value={txnDesc}
-                        onChange={(e) => setTxnDesc(e.target.value)}
-                        placeholder="Particulars / Student Name *"
-                        className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base"
-                      />
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min="1"
-                          required
-                          value={txnAmount}
-                          onChange={(e) => setTxnAmount(e.target.value)}
-                          placeholder="Amount BDT *"
-                          className="w-full rounded-xl bg-white border border-slate-300 px-3.5 py-3 text-base font-mono"
-                        />
-                        <select
-                          value={txnMethod}
-                          onChange={(e) =>
-                            setTxnMethod(e.target.value as LedgerEntry['paymentMethod'])
-                          }
-                          className="w-full rounded-xl bg-white border border-slate-300 px-3 py-3 text-base"
-                        >
-                          <option value="Cash">Cash</option>
-                          <option value="bKash">bKash</option>
-                          <option value="Nagad">Nagad</option>
-                          <option value="Bank Transfer">Bank</option>
-                        </select>
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={Boolean(zakatComplianceWarning)}
-                        className="w-full bg-[#0B2545] disabled:bg-slate-300 text-white font-bold py-3.5 rounded-xl cursor-pointer"
-                      >
-                        Save Voucher
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="lg:col-span-7 frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
-                    <h3 className="font-extrabold text-[#0B2545] flex items-center gap-2">
-                      <Clock className="w-4 h-4 text-[#1D4ED8]" />
-                      Admission Applications ({applications.length})
-                    </h3>
-                    <div className="space-y-2.5">
-                      {applications.map((app) => (
-                        <div
-                          key={app.id}
-                          className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <span className="font-mono text-xs font-bold text-[#1D4ED8]">
-                              {app.id}
-                            </span>
-                            <p className="font-bold text-[#0F172A] text-sm">{app.studentName}</p>
-                            <p className="text-xs text-slate-600">
-                              {app.classLevel} • {app.phone}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-white border border-slate-200 text-slate-700">
-                              {app.status}
-                            </span>
-                            {app.status === 'Pending' && (
-                              <button
-                                onClick={() => updateApplicationStatus(app.id, 'Approved')}
-                                className="text-xs bg-[#1D4ED8] text-white px-3 py-1.5 rounded-lg font-bold cursor-pointer"
-                              >
-                                Approve
-                              </button>
-                            )}
-                            {app.status === 'Approved' && (
-                              <button
-                                onClick={() => updateApplicationStatus(app.id, 'Enrolled')}
-                                className="text-xs bg-[#0B2545] text-white px-3 py-1.5 rounded-lg font-bold cursor-pointer"
-                              >
-                                Enroll
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="frosted-card rounded-2xl p-4 sm:p-6 space-y-4 min-w-0">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-                    <h3 className="font-extrabold text-[#0B2545]">General Ledger</h3>
-                    <div className="w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar no-print">
-                      <div className="flex gap-1.5 w-max">
-                        {(['ALL', 'General Fund', 'Zakat Fund (Restricted)', 'Lillah / Sadaqah Fund'] as const).map(
-                          (f) => (
-                            <button
-                              key={f}
-                              onClick={() => setLedgerFilter(f)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 cursor-pointer border ${
-                                ledgerFilter === f
-                                  ? 'bg-[#0B2545] text-white border-[#0B2545]'
-                                  : 'bg-white text-slate-700 border-slate-200'
-                              }`}
-                            >
-                              {f === 'ALL' ? 'All Funds' : f.split(' ')[0]}
-                            </button>
-                          )
-                        )}
-                        <button
-                          onClick={exportLedgerCSV}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 bg-blue-50 text-[#0B2545] border border-blue-200 inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          CSV
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {filteredLedger.map((entry) => (
-                      <div
-                        key={entry.id}
-                        className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 min-w-0"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 text-xs">
-                            <span className="font-bold text-[#1D4ED8] truncate">
-                              {entry.fund.replace(' (Restricted)', '')}
-                            </span>
-                            <span className="text-slate-400 shrink-0">•</span>
-                            <span className="text-slate-600 shrink-0">{entry.date}</span>
-                          </div>
-                          <p className="font-bold text-[#0F172A] text-sm truncate mt-0.5">
-                            {entry.description}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                          <span
-                            className={`font-mono font-extrabold text-sm sm:text-base ${
-                              entry.type === 'INCOME' ? 'text-emerald-700' : 'text-red-700'
-                            }`}
-                          >
-                            {entry.type === 'INCOME' ? '+' : '−'}৳
-                            {entry.amount.toLocaleString()}
-                          </span>
-                          <button
-                            onClick={() => setActiveReceipt(entry)}
-                            aria-label="Open Receipt"
-                            className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[#0B2545] no-print cursor-pointer"
-                          >
-                            <Receipt className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <StaffWorkspace
+                staffEmail={staffEmail}
+                staffRole={staffRole}
+                applications={applications}
+                ledger={ledger}
+                enrolledStudents={enrolledStudents}
+                teacherRoster={teacherRoster}
+                printOrders={printOrders}
+                officeTasks={officeTasks}
+                onRefresh={refreshStaffWorkspace}
+                onOpenReceipt={(entry: LedgerEntry) => setActiveReceipt(entry)}
+              />
             )}
           </div>
         )}
@@ -2068,9 +1885,39 @@ export default function DarulArkamPortal() {
             <MessageSquare className="w-3.5 h-3.5" />
             Suggestions & Feedback
           </button>
+          {!isSignedIn && (
+            <button
+              onClick={() => setShowLoginModal(true)}
+              className="font-bold text-[#0B2545] hover:underline cursor-pointer"
+            >
+              Staff Portal Login
+            </button>
+          )}
           <span className="font-mono font-semibold text-[#0F172A]">01816-802292</span>
         </div>
       </footer>
+
+      {/* Staff Login Modal (Opens from Top Bar on Any Tab) */}
+      {showLoginModal && (
+        <div
+          onClick={() => setShowLoginModal(false)}
+          className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 no-print"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl p-6 pb-safe shadow-2xl relative"
+          >
+            <button
+              onClick={() => setShowLoginModal(false)}
+              aria-label="Close Login"
+              className="absolute top-4 right-4 p-1.5 rounded-full bg-slate-100 text-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            {renderAuthFormContent('Madrasha Staff Sign In')}
+          </div>
+        </div>
+      )}
 
       {/* Official Admission Notice Fullscreen Viewer */}
       {showPosterModal && (
@@ -2078,10 +1925,7 @@ export default function DarulArkamPortal() {
           onClick={() => setShowPosterModal(false)}
           className="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col items-center justify-center p-3 sm:p-4 no-print"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-3xl w-full space-y-3"
-          >
+          <div onClick={(e) => e.stopPropagation()} className="max-w-3xl w-full space-y-3">
             <div className="flex items-center justify-between gap-2 text-white px-1">
               <div className="min-w-0">
                 <span className="text-xs font-bold text-blue-300 block">
@@ -2125,10 +1969,7 @@ export default function DarulArkamPortal() {
           onClick={() => setLightboxIndex(null)}
           className="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col items-center justify-center p-3 sm:p-4 no-print"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-4xl w-full space-y-3"
-          >
+          <div onClick={(e) => e.stopPropagation()} className="relative max-w-4xl w-full space-y-3">
             <div className="flex items-center justify-between gap-2 text-white px-1">
               <div className="min-w-0">
                 <span className="text-xs font-bold text-blue-300 block">
@@ -2146,7 +1987,6 @@ export default function DarulArkamPortal() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-
             <div className="relative rounded-2xl overflow-hidden bg-black border border-white/15 max-h-[72dvh] flex items-center justify-center">
               <img
                 src={CAMPUS_GALLERY[lightboxIndex].src}
@@ -2207,13 +2047,8 @@ export default function DarulArkamPortal() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-
             <p className="text-sm text-slate-700 leading-relaxed">{selectedProgram.boardEn}</p>
-
             <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Curriculum Focus
-              </p>
               {selectedProgram.masteryPillars.map((p, idx) => (
                 <div key={idx} className="flex items-start gap-2.5 text-sm text-[#0F172A]">
                   <Check className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
@@ -2221,7 +2056,6 @@ export default function DarulArkamPortal() {
                 </div>
               ))}
             </div>
-
             <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
               <div>
                 <span className="text-xs text-slate-600 block">Sample Admission</span>
@@ -2236,7 +2070,6 @@ export default function DarulArkamPortal() {
                 </strong>
               </div>
             </div>
-
             <button
               onClick={() => {
                 setDepartment(selectedProgram.titleEn);
@@ -2275,7 +2108,7 @@ export default function DarulArkamPortal() {
                 <strong className="text-right">{activeReceipt.fund}</strong>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-600">Account Head</span>
+                <span className="text-slate-600">Category</span>
                 <strong className="text-right">{activeReceipt.category}</strong>
               </div>
               <div className="flex justify-between gap-4">
@@ -2294,7 +2127,7 @@ export default function DarulArkamPortal() {
               className="w-full py-3 rounded-xl bg-[#0B2545] text-white font-bold text-sm inline-flex items-center justify-center gap-2 no-print cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              Print Receipt
+              Print Voucher
             </button>
           </div>
         </div>
@@ -2361,7 +2194,7 @@ export default function DarulArkamPortal() {
             </div>
             {fbSent ? (
               <p className="text-sm font-bold text-[#1D4ED8] py-4 text-center">
-                Thank you. Your note has been recorded for the office.
+                Thank you. Saved & emailed to the office.
               </p>
             ) : (
               <form onSubmit={handleFeedbackSubmit} className="space-y-3">

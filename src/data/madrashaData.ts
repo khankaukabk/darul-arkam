@@ -264,7 +264,7 @@ export const INITIAL_CONTACTS: DirectoryContact[] = [
   {
     id: 'DIR-101',
     name: 'Director Office',
-    role: 'Administration',
+    role: 'Head Teacher',
     departmentOrClass: 'Executive Management',
     guardianOrTitle: 'পরিচালক (Director)',
     phone: '01816-109464',
@@ -273,7 +273,7 @@ export const INITIAL_CONTACTS: DirectoryContact[] = [
   {
     id: 'DIR-102',
     name: 'Head Teacher Desk',
-    role: 'Administration',
+    role: 'Head Teacher',
     departmentOrClass: 'Academic Administration',
     guardianOrTitle: 'প্রধান শিক্ষক (Head Teacher)',
     phone: '01873-636336',
@@ -358,7 +358,7 @@ export const INITIAL_LEDGER: LedgerEntry[] = [
     date: '2026-12-14',
     type: 'EXPENSE',
     fund: 'General Fund',
-    category: 'Teacher Payroll',
+    category: 'Teacher Salary',
     description: 'Monthly Honorarium - Noorani & Madrasah Board Faculty',
     studentOrPayeeId: 'PAYROLL-DEC',
     amount: 42000,
